@@ -1,2 +1,2 @@
-# sistema-da-qualidade-LaborHs
+# Sistema-da-Qualidade-LaborHs
 LaborHs Qualidade
