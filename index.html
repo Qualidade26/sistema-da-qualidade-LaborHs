@@ -6663,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.25';
+const SGQ_VERSAO = '3.26';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11230,7 +11230,7 @@ function blocosRA(sec, l, ano) {
         [G('hbar', 'Fornecedores (unidades)', { pares:porRA(l, x => x.fornecedor || 'Sem fornecedor', 'unidades'), lim:10 })]] }; }
   if (sec === 'horas') { const tot = somaRA(l, 'horas');
     return { kpis:[['Horas de atividades da qualidade', hRA(tot), `em ${ano}`, 'pos'], ['Atividades', fmtN(porRA(l, 'atividade').length), 'tipos de atividade'], ['Média por mês', hRA(tot / 12), 'h'], ['Pessoas', fmtN(distRA(l, 'pessoa')), 'com horas lançadas']],
-      linhas:[[G('hbar', 'Horas por atividade', { pares:porRA(l, x => x.atividade || 'Outras', 'horas'), fmt:hRA, lim:12 }), G('col', 'Horas por mês', { vals:mesesRA(l, 'horas').map(v => Math.round(v * 10) / 10), fmt:v => fmtN(Math.round(v)), suf:' h' })]] }; }
+      linhas:[[G('hbar', 'Horas por atividade', { pares:porRA(l, x => x.atividade || 'Outras', 'horas'), fmt:hRA, lim:12 })]] }; }   // só por atividade: as horas por mês já aparecem nas amostras
   if (sec === 'afericao') { const q = somaRA(l, 'quantidade'), ap = somaRA(l, 'aprovados'), rp = somaRA(l, 'reprovados'), gru = somaRA(l, 'custo_gru'), hh = somaRA(l, 'horas'), ngru = distRA(l.filter(x => x.custo_gru), 'gru');
     const cod = Object.values(l.filter(x => x.quantidade).reduce((o, x) => { const k = String(x.codigo || 'Sem código').trim().toUpperCase(); (o[k] ||= [k, '', 0])[2] += Number(x.quantidade) || 0; if (!o[k][1] && x.descricao) o[k][1] = String(x.descricao).trim(); return o; }, {}));
     return { kpis:[['Aferidos no ano', fmtN(q), `${fmtN(cod.length)} código(s)`, 'pos'], ['Valor gasto com GRU', brl(gru), ngru ? `${fmtN(ngru)} GRU(s)` : 'no ano'], ['Horas-homem', hRA(hh), 'todo o processo', 'warn'], ['Reprovados', fmtN(rp), ap + rp ? (rp / (ap + rp) * 100).toLocaleString('pt-BR', { maximumFractionDigits:rp / (ap + rp) < 0.01 ? 2 : 1 }) + '% das aferidas' : '—', rp ? 'err' : 'ok']],
