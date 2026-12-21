@@ -6661,7 +6661,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.22';
+const SGQ_VERSAO = '3.23';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11047,8 +11047,8 @@ const COLS_RA = {
   chegadas:[['data', 'DATA DE CHEGADA', /^DATA|CHEGADA|^MES$|^MÊS$/, 'd'], ['processo', 'PROCESSO / PO', /PROCESSO|^PO\b|^P\.?O\.?$|PEDIDO/], ['fornecedor', 'FORNECEDOR', /FORNEC|FABRICANTE/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/],
     ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'], ['horas_insp', 'HORAS DE INSPEÇÃO', /HORA/, 'h']],
   horas:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['atividade', 'ATIVIDADE', /ATIVIDADE|PROCESSO|TAREFA/], ['horas', 'HORAS', /HORA|TEMPO/, 'h'], ['pessoa', 'PESSOA', /PESSOA|RESPONS|COLABOR|NOME/]],
-  afericao:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['descricao', 'DESCRIÇÃO', /DESCRI|PRODUTO/], ['quantidade', 'QUANTIDADE AFERIDA', /QUANT|^QTD|AFERID|ESTOQUE/, 'n'],
-    ['aprovados', 'APROVADOS', /APROVAD/, 'n'], ['reprovados', 'REPROVADOS', /REPROVAD/, 'n'], ['gru', 'GRU', /^GRU|^N.*GRU/], ['custo_gru', 'CUSTO DA GRU (R$)', /CUSTO|VALOR/, 'n'], ['horas', 'HORAS-HOMEM', /HORA/, 'h']],
+  afericao:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['descricao', 'DESCRIÇÃO', /DESCRI|PRODUTO/], ['quantidade', 'QUANTIDADE AFERIDA (ESTOQUE)', /QUANT|^QTD|AFERID|ESTOQUE/, 'n'],
+    ['aprovados', 'APROVADOS / CERTIFICADOS', /APROVAD|CERTIFICAD/, 'n'], ['reprovados', 'REPROVADOS', /REPROVAD/, 'n'], ['gru', 'GRU / NOTA FISCAL', /^GRU|^N.*GRU|NOTA FISCAL|^NF\b/], ['custo_gru', 'CUSTO DA GRU (R$)', /CUSTO|VALOR/, 'n'], ['horas', 'HORAS-HOMEM', /HORA/, 'h']],
   descarte:[['data', 'DATA DO DESCARTE', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['lote', 'LOTE', /^LOTE/], ['quantidade', 'QUANTIDADE', /QUANT|^QTD|CAIXA/, 'n'], ['motivo', 'MOTIVO', /MOTIVO|CATEGORIA/],
     ['custo_produto', 'CUSTO DO PRODUTO (NF)', /PRODUTO|NF|MATERIAL|LABOR/, 'n'], ['custo_ambiental', 'CUSTO AMBIENTAL', /AMBIENTAL|DESTINA/, 'n'], ['mao_obra', 'MÃO DE OBRA AMBIENTAL', /M[AÃ]O DE OBRA/, 'n'], ['nota', 'NOTA DE DESCARTE', /NOTA|MTR|CDF|DOCUMENTO/]],
   retrabalho:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['lote', 'LOTE', /^LOTE/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/], ['pais', 'PAÍS DE ORIGEM', /PA[IÍ]S|ORIGEM/],
@@ -11116,7 +11116,8 @@ function secaoDaAba(nome, linhas) {   // descobre a parte pela aba (nome) ou, se
   const n = norm(nome);
   const porNome = [['amostras', /AMOSTR|PEDIDO/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['retrabalho', /RETRABALH/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
   if (porNome) return porNome[0];
-  if (linhas.slice(0, 8).some(l => (l || []).some(c => /AMOSTR/.test(norm(c))))) return 'amostras';   // título da planilha de amostras
+  const tit = linhas.slice(0, 8).map(l => (l || []).map(c => norm(c)).join(' ')).join(' ');   // título da planilha (Controle de saída de amostra, Matriz controle de aferição)
+  if (/AMOSTR/.test(tit)) return 'amostras'; if (/AFERI|ESFIG/.test(tit)) return 'afericao';
   let melhor = null, pts = 0;
   for (const [k] of SEC_RA) { const a = acharCabecalho(linhas, COLS_RA[k].map(c => [c[0], c[2]]), MIN_RA[k]); const q = a ? Object.keys(a.mapa).length : 0; if (q > pts) { pts = q; melhor = k; } }
   return pts >= 2 ? melhor : null;
@@ -11125,6 +11126,7 @@ function lerSecaoRA(sec, linhas, ano, brutas) {
   const cols = COLS_RA[sec], ach = acharCabecalho(linhas, cols.map(c => [c[0], c[2]]), MIN_RA[sec]);
   if (!ach) return { erro:`não achei a coluna ${MIN_RA[sec].map(k => cols.find(c => c[0] === k)[1]).join(' / ')}` };
   const out = [], erros = []; let fora = 0, ultA = null, foraA = false;
+  const anoPlan = (linhas.slice(0, ach.linha + 1).map(l => (l || []).map(c => norm(c)).join(' ')).join(' ').match(/\bANO\s*(20\d\d)\b/) || [])[1];   // ex.: "ANO 2026" no alto da planilha
   for (let i = ach.linha + 1; i < linhas.length; i++) {
     const l = linhas[i]; if (!l || l.every(c => vazioRA(c))) continue;
     if (/^TOTA/.test(norm(String(l.find(c => !vazio(c)) ?? '')))) continue;   // linha de total da planilha
@@ -11133,6 +11135,7 @@ function lerSecaoRA(sec, linhas, ano, brutas) {
     if (ruins.length) { erros.push([i + 1, ruins.join(', ')]); continue; }
     if (sec === 'amostras') { r.codigo = String(r.codigo || '').toUpperCase(); r.inicio = r.data ? 1 : 0;   // a linha sem mês pertence ao pedido de cima
       if (r.data) { ultA = r.data; foraA = anoRA(r.data) !== ano; } else if (foraA) { fora++; continue; } else r.data = ultA; }
+    if (!r.data && anoPlan && anoPlan !== ano) { fora++; continue; }
     if (r.data && anoRA(r.data) !== ano) { fora++; continue; }
     if (sec === 'nc') { const t = norm(r.tipo); r.tipo = /RNC|NAO CONF/.test(t) ? 'RNC' : /OCORR/.test(t) ? 'Ocorrência' : /AVARIA/.test(t) ? 'Avaria' : r.tipo; r.status = /FECH|ENCERR|CONCLU|RESOLV|LIBERAD/.test(norm(r.status)) ? 'Fechada' : 'Aberta'; }
     out.push(r);
@@ -11166,7 +11169,7 @@ const somaRA = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 const porRA = (l, chave, val) => { const m = new Map(); l.forEach(x => { const k = typeof chave === 'function' ? chave(x) : (x[chave] || '—'); if (k == null) return; m.set(k, (m.get(k) || 0) + (val ? (typeof val === 'function' ? val(x) : Number(x[val]) || 0) : 1)); }); return [...m].filter(([, v]) => v).sort((a, z) => z[1] - a[1]); };
 const mesesRA = (l, val) => { const v = Array(12).fill(0); l.forEach(x => { const m = mesRA(x.data); if (m) v[m - 1] += val ? (typeof val === 'function' ? val(x) : Number(x[val]) || 0) : 1; }); return v; };
 const distRA = (l, k) => new Set(l.map(x => norm(x[k])).filter(Boolean)).size;
-const hRA = v => fmtHMS(v).replace(/:\d\d$/, '') + ' h';   // horas como 866:00 h
+const hRA = v => { const t = Math.round((Number(v) || 0) * 60), h = Math.floor(t / 60), m = t % 60; return m ? `${fmtN(h)}:${String(m).padStart(2, '0')} h` : `${fmtN(h)} h`; };   // 866 h · 118:41 h
 function hbarRA(pares, fmt = fmtN, limite = 12, vaz = 'Sem dados no ano.') {
   if (!pares.length) return `<div class="vazio" style="padding:14px">${vaz}</div>`;
   let lst = pares; if (pares.length > limite) { const r = pares.slice(limite - 1); lst = pares.slice(0, limite - 1).concat([[`Outros (${r.length})`, r.reduce((s, x) => s + x[1], 0)]]); }
@@ -11196,9 +11199,9 @@ function blocosRA(sec, l, ano) {
     return { kpis:[['Horas de atividades da qualidade', hRA(tot), `em ${ano}`, 'pos'], ['Atividades', fmtN(porRA(l, 'atividade').length), 'tipos de atividade'], ['Média por mês', hRA(tot / 12), 'h'], ['Pessoas', fmtN(distRA(l, 'pessoa')), 'com horas lançadas']],
       linhas:[[G('hbar', 'Horas por atividade', { pares:porRA(l, x => x.atividade || 'Outras', 'horas'), fmt:hRA, lim:12 }), G('col', 'Horas por mês', { vals:mesesRA(l, 'horas').map(v => Math.round(v * 10) / 10), fmt:v => fmtN(Math.round(v)), suf:' h' })]] }; }
   if (sec === 'afericao') { const q = somaRA(l, 'quantidade'), ap = somaRA(l, 'aprovados'), rp = somaRA(l, 'reprovados'), gru = somaRA(l, 'custo_gru'), hh = somaRA(l, 'horas'), ngru = distRA(l.filter(x => x.custo_gru), 'gru');
-    const cod = porRA(l.filter(x => x.quantidade), x => [x.codigo, x.descricao].filter(Boolean).join(' · ') || 'Sem código', 'quantidade');
-    return { kpis:[['Aferidos no ano', fmtN(q), `${fmtN(cod.length)} código(s)`, 'pos'], ['Valor gasto com GRU', brl(gru), ngru ? `${fmtN(ngru)} GRU(s)` : 'no ano'], ['Horas-homem', hRA(hh), 'todo o processo', 'warn'], ['Reprovados', fmtN(rp), ap + rp ? fmtPct(rp / (ap + rp)) + ' das aferidas' : '—', rp ? 'err' : 'ok']],
-      linhas:[[G('hbar', 'Quantidade aferida por código', { pares:cod, lim:14 }), G('col', 'Aferidos por mês', { vals:mesesRA(l, 'quantidade') })]],
+    const cod = Object.values(l.filter(x => x.quantidade).reduce((o, x) => { const k = String(x.codigo || 'Sem código').trim().toUpperCase(); (o[k] ||= [k, '', 0])[2] += Number(x.quantidade) || 0; if (!o[k][1] && x.descricao) o[k][1] = String(x.descricao).trim(); return o; }, {}));
+    return { kpis:[['Aferidos no ano', fmtN(q), `${fmtN(cod.length)} código(s)`, 'pos'], ['Valor gasto com GRU', brl(gru), ngru ? `${fmtN(ngru)} GRU(s)` : 'no ano'], ['Horas-homem', hRA(hh), 'todo o processo', 'warn'], ['Reprovados', fmtN(rp), ap + rp ? (rp / (ap + rp) * 100).toLocaleString('pt-BR', { maximumFractionDigits:rp / (ap + rp) < 0.01 ? 2 : 1 }) + '% das aferidas' : '—', rp ? 'err' : 'ok']],
+      linhas:[[G('sku', 'Quantidade aferida por código', { lista:cod })], ...(l.some(x => x.quantidade && x.data) ? [[G('col', 'Aferidos por mês', { vals:mesesRA(l, 'quantidade') })]] : [])],
       texto:q ? `No ano de ${ano}, aferimos <b>${fmtN(q)}</b> esfigmomanômetros. O valor gasto com GRU foi de <b>${brl(gru)}</b> e o total de horas-homem em todo o processo chegou a <b>${hRA(hh)}</b>.` : 'Sem aferições no ano.' }; }
   if (sec === 'descarte') { const prod = somaRA(l, 'custo_produto'), amb = somaRA(l, 'custo_ambiental'), mo = somaRA(l, 'mao_obra'), ma = mesesRA(l, 'custo_ambiental'), mm = mesesRA(l, 'mao_obra');
     return { kpis:[['Custo total', brl(prod + amb + mo), 'produto + ambiental', 'err'], ['Custo com ambiental', brl(amb + mo), mo ? `${brl(mo)} de mão de obra` : 'destinação'], ['Custo das NFs (produto)', brl(prod), ''],
@@ -11226,6 +11229,7 @@ function blocosRA(sec, l, ano) {
   return { kpis:[], linhas:[] };
 }
 function grafHTML(g) {
+  if (g.t === 'sku') return caixaRA(g.tit, colunasSkuSVG(g.lista, { unidade:' un.', vazio:'Sem aferições no ano.', titulo:g.tit }));
   if (g.t === 'col') return colRA(g.tit, g.vals, g.fmt || fmtN, g.suf || '');
   if (g.t === 'hbar') return caixaRA(g.tit, hbarRA(g.pares, g.fmt || fmtN, g.lim || 12, g.vaz));
   return caixaRA(g.tit, hbarEmpRA(g.linhas, g.nomes, g.fmt || fmtN, 12, g.ordem));
@@ -11306,7 +11310,18 @@ async function pdfRA(D, ano) {
       let xx = bx; l[1].forEach((v, k) => { const bw = v / max * bwMax; if (bw > 0) { ret(xx, yy + (rh - bh) / 2, bw, bh, CORES_RA[k]); xx += bw; } });
       txt(x + w - 10, yy + rh / 2 + 2.5, fmt(tot(l)), { tam:7, b:true, al:'d' }); });
   };
-  const graf = (x, y, w, h, g) => g.t === 'col' ? colunas(x, y, w, h, g) : g.t === 'hbar' ? barras(x, y, w, h, g) : empilhado(x, y, w, h, g);
+  const skuCols = (x, y, w, h, g) => {   // colunas por código com o código e a descrição embaixo (como o demonstrativo)
+    caixa(x, y, w, h, g.tit); const ls = (g.lista || []).filter(z => z[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 14);
+    if (!ls.length) return vazio(x, y, w, h, 'Sem aferições no ano.');
+    const faixa = 30, top = y + 34, base = y + h - faixa - 8, alt = base - top, max = Math.max(...ls.map(z => z[2])), slot = (w - 20) / ls.length, bw = Math.min(42, slot * 0.6);
+    ret(x + 10, base, w - 20, faixa, '#f6f8fc', LINHA);
+    ls.forEach(([cod, desc, v], i) => { const cx = x + 10 + slot * i + slot / 2, bh = Math.max(1, v / max * alt);
+      ret(cx - bw / 2, base - bh, bw, bh, '#2f7de1'); txt(cx, base - bh - 3, fmtN(v), { tam:slot < 45 ? 7 : 9, b:true, al:'c' });
+      if (i) lin(x + 10 + slot * i, base, x + 10 + slot * i, base + faixa);
+      txt(cx, base + 11, cod, { tam:8.5, b:true, al:'c', w:slot - 4 });
+      pdfQuebra(desc || '', slot - 6, 6.5).slice(0, 2).forEach((t, k) => txt(cx, base + 20 + k * 7.5, t, { tam:6.5, al:'c', cor:MUTED, w:slot - 4 })); });
+  };
+  const graf = (x, y, w, h, g) => g.t === 'col' ? colunas(x, y, w, h, g) : g.t === 'hbar' ? barras(x, y, w, h, g) : g.t === 'sku' ? skuCols(x, y, w, h, g) : empilhado(x, y, w, h, g);
   const fonteTxt = k => { const p = D[k].plan; if (!p && k === 'amostras') return 'Fonte: sem planilha enviada'; return p ? `Fonte: planilha ${p.arquivo || ''} (${fmtN(p.total_linhas || (p.linhas || []).length)} linhas, enviada em ${fmtDH(p.enviado_em)})` : 'Fonte: dados do sistema'; };
 
   // página 1: resumo do ano
