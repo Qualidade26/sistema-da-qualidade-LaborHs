@@ -6661,7 +6661,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.21';
+const SGQ_VERSAO = '3.22';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11056,14 +11056,14 @@ const COLS_RA = {
     ['h_qualidade', 'HORAS QUALIDADE', /HORA.*QUALIDADE/, 'h'], ['h_logistica', 'HORAS LOGÍSTICA', /HORA.*LOG/, 'h'], ['h_terceirizado', 'HORAS TERCEIRIZADO', /HORA.*TERCEIR/, 'h']],
   nc:[['data', 'DATA', /^DATA|ABERTURA|^MES$|^MÊS$/, 'd'], ['tipo', 'TIPO (RNC / OCORRÊNCIA / AVARIA)', /^TIPO/], ['origem', 'ORIGEM', /ORIGEM/], ['causa', 'CAUSA', /CAUSA|CLASSIFICA/],
     ['status', 'STATUS (ABERTA / FECHADA)', /STATUS|SITUA/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/]],
-  amostras:[['data', 'DATA DO PEDIDO', /^DATA|^MES$|^MÊS$/, 'd'], ['pedido', 'Nº DO PEDIDO / NF', /^PEDIDO|^N.{0,4}PEDIDO|^NUMERO DO PEDIDO|^NF$|^N.{0,4}NF\b|NOTA FISCAL/], ['cliente', 'CLIENTE', /CLIENTE|DESTINAT|SOLICITANTE/],
-    ['codigo', 'SKU', /^COD|^SKU|^ITEM$|^PRODUTO$/], ['descricao', 'DESCRIÇÃO', /DESCRI/], ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'],
-    ['horas', 'TEMPO GASTO (HORAS)', /HORA|TEMPO|DURA/, 'h'], ['status', 'STATUS', /STATUS|SITUA/]] };
+  amostras:[['data', 'DATA / MÊS DE SAÍDA', /^DATA|^MES\b/, 'd'], ['pedido', 'Nº DO PEDIDO / NF', /^PEDIDO|^N.{0,4}PEDIDO|^NUMERO DO PEDIDO|^NF$|^N.{0,4}NF\b|NOTA FISCAL/], ['cliente', 'CLIENTE', /CLIENTE|DESTINAT|SOLICITANTE/],
+    ['codigo', 'SKU', /^COD|^SKU|^ITEM$/], ['descricao', 'DESCRIÇÃO / PRODUTO', /DESCRI|^PRODUTO/], ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'],
+    ['horas', 'HORAS-HOMEM / TEMPO GASTO', /HORA|TEMPO|DURA/, 'h'], ['status', 'STATUS', /STATUS|SITUA/]] };
 const MIN_RA = { chegadas:['unidades'], horas:['horas'], afericao:['quantidade'], descarte:['quantidade'], retrabalho:['fabricante'], nc:['tipo'], amostras:['unidades'] };
 const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '10234', 'LV2603', 12000, '3:30:00']], horas:[['10/03/2026', 'Treinamento da equipe', '2:00:00', 'Nataly']],
   afericao:[['20/05/2026', '267', 'UN-ESFIGM. VELCRO (AZUL)', 15000, 14920, 80, 'GRU-2026-05', 63410.5, 300]], descarte:[['12/04/2026', '20511', 'AG2401', 40, 'Vencimento', 21000, 1200, 0, 'MTR 12345']],
   retrabalho:[['08/06/2026', '10234', 'LV2603', 'Pharmaplast', 'Egito', 'Nome da RT errado', 5000, 350, 0, 12, 24, 0]], nc:[['02/07/2026', 'RNC', 'Inspeção de importação', 'Possível falha de fabricação', 'Fechada', '10234', 'Pharmaplast']],
-  amostras:[['05/03/2026', 'PED-1023', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']] };
+  amostras:[['Março', '674261', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']] };
 const MESES_NOME = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 Object.assign(S, { ra:{ ano:String(new Date().getFullYear()) } });
 const anoRA = v => String(v || '').slice(0, 4), mesRA = v => { const m = Number(String(v || '').slice(5, 7)); return m >= 1 && m <= 12 ? m : null; };
@@ -11102,7 +11102,9 @@ function sistemaRA(ano) {
 
 /* ---------- leitura da planilha de cada parte ---------- */
 function mesDoTexto(v) { const n = norm(v).toLowerCase(); const i = MESES_NOME.findIndex(m => n.startsWith(m.slice(0, 3))); return i >= 0 ? i + 1 : null; }
+const vazioRA = v => vazio(v) || (typeof v === 'string' && !v.replace(/[\s\u00a0]/g, ''));
 function valorRA(v, tipo, ano, bruto) {
+  if (vazioRA(v)) v = '';
   if (tipo === 'n') { if (vazio(v)) return 0; const x = typeof v === 'number' ? v : numPlan(String(v).replace(/R\$\s?/i, '').trim(), ','); return x == null || isNaN(x) ? NaN : x; }
   if (tipo === 'h') { if (vazio(v)) return 0; if (typeof v === 'number') return v;
     if (v instanceof Date) return typeof bruto === 'number' ? Math.round(bruto * 24 * 3600) / 3600 : v.getHours() + v.getMinutes() / 60 + v.getSeconds() / 3600; const x = horasDeTxt(String(v).replace(/horas?|hs?$/i, '').trim()); return x == null ? 0 : x; }
@@ -11114,6 +11116,7 @@ function secaoDaAba(nome, linhas) {   // descobre a parte pela aba (nome) ou, se
   const n = norm(nome);
   const porNome = [['amostras', /AMOSTR|PEDIDO/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['retrabalho', /RETRABALH/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
   if (porNome) return porNome[0];
+  if (linhas.slice(0, 8).some(l => (l || []).some(c => /AMOSTR/.test(norm(c))))) return 'amostras';   // título da planilha de amostras
   let melhor = null, pts = 0;
   for (const [k] of SEC_RA) { const a = acharCabecalho(linhas, COLS_RA[k].map(c => [c[0], c[2]]), MIN_RA[k]); const q = a ? Object.keys(a.mapa).length : 0; if (q > pts) { pts = q; melhor = k; } }
   return pts >= 2 ? melhor : null;
@@ -11121,17 +11124,20 @@ function secaoDaAba(nome, linhas) {   // descobre a parte pela aba (nome) ou, se
 function lerSecaoRA(sec, linhas, ano, brutas) {
   const cols = COLS_RA[sec], ach = acharCabecalho(linhas, cols.map(c => [c[0], c[2]]), MIN_RA[sec]);
   if (!ach) return { erro:`não achei a coluna ${MIN_RA[sec].map(k => cols.find(c => c[0] === k)[1]).join(' / ')}` };
-  const out = [], erros = []; let fora = 0;
+  const out = [], erros = []; let fora = 0, ultA = null, foraA = false;
   for (let i = ach.linha + 1; i < linhas.length; i++) {
-    const l = linhas[i]; if (!l || l.every(c => vazio(c))) continue;
+    const l = linhas[i]; if (!l || l.every(c => vazioRA(c))) continue;
     if (/^TOTA/.test(norm(String(l.find(c => !vazio(c)) ?? '')))) continue;   // linha de total da planilha
     const r = {}, ruins = [];
     for (const [k, , , t] of cols) { const v = ach.mapa[k] != null ? valorRA(l[ach.mapa[k]], t, ano, brutas?.[i]?.[ach.mapa[k]]) : t === 'n' || t === 'h' ? 0 : t === 'd' ? null : ''; if (Number.isNaN(v) || v === undefined) ruins.push(cols.find(c => c[0] === k)[1]); r[k] = Number.isNaN(v) || v === undefined ? (t === 'd' ? null : 0) : v; }
     if (ruins.length) { erros.push([i + 1, ruins.join(', ')]); continue; }
+    if (sec === 'amostras') { r.codigo = String(r.codigo || '').toUpperCase(); r.inicio = r.data ? 1 : 0;   // a linha sem mês pertence ao pedido de cima
+      if (r.data) { ultA = r.data; foraA = anoRA(r.data) !== ano; } else if (foraA) { fora++; continue; } else r.data = ultA; }
     if (r.data && anoRA(r.data) !== ano) { fora++; continue; }
     if (sec === 'nc') { const t = norm(r.tipo); r.tipo = /RNC|NAO CONF/.test(t) ? 'RNC' : /OCORR/.test(t) ? 'Ocorrência' : /AVARIA/.test(t) ? 'Avaria' : r.tipo; r.status = /FECH|ENCERR|CONCLU|RESOLV|LIBERAD/.test(norm(r.status)) ? 'Fechada' : 'Aberta'; }
     out.push(r);
   }
+  if (sec === 'amostras' && out.length && out.filter(x => x.inicio).length / out.length >= 0.8) out.forEach(x => delete x.inicio);   // data em todas as linhas: um pedido por número
   return { linhas:out, erros, fora, colunas:Object.keys(ach.mapa).map(k => cols.find(c => c[0] === k)[1]) };
 }
 async function carregarRA(ano) {
@@ -11142,12 +11148,18 @@ function dadosRA(ano) { const sis = sistemaRA(ano), D = {}; SEC_RA.forEach(([k])
   if (!D.horas.plan && D.amostras.linhas.length) D.horas = { ...D.horas, linhas:D.horas.linhas.concat(pedidosRA(D.amostras.linhas).filter(p => p.horas).map(p => ({ data:p.data, atividade:'Pedidos de amostra', horas:p.horas, pessoa:'' }))) };
   return D; }
 const cancRA = x => /CANCEL/.test(norm(x.status || ''));
-function pedidosRA(l) {   // um pedido por número (ou cliente + data); o tempo repetido em cada linha de item do mesmo pedido conta uma vez
-  const m = new Map();
-  l.filter(x => !cancRA(x)).forEach((x, i) => { const k = norm(x.pedido) || (norm(x.cliente) && x.data ? `${norm(x.cliente)}|${x.data}` : 'linha' + i);
+function pedidosRA(l) {
+  const ok = l.filter(x => !cancRA(x));
+  if (ok.some(x => x.inicio != null)) {   // planilha em blocos (como o Controle de saída de amostra): cada linha com o mês preenchido abre um pedido; as de baixo são os itens dele
+    const P = []; ok.forEach(x => { if (x.inicio || !P.length) P.push({ data:x.data, unidades:0, horas:0 }); const p = P[P.length - 1]; p.unidades += Number(x.unidades) || 0; p.horas += Number(x.horas) || 0; });
+    return P;
+  }
+  const m = new Map();   // uma linha por item, com a data em todas: um pedido por número (ou cliente + data); o tempo repetido nas linhas do mesmo pedido conta uma vez
+  ok.forEach((x, i) => { const k = (String(x.pedido ?? '').match(/\d{4,}/) || [])[0] || norm(x.pedido) || (norm(x.cliente) && x.data ? `${norm(x.cliente)}|${x.data}` : 'linha' + i);
     const p = m.get(k) || { data:x.data, unidades:0, hs:[] }; p.unidades += Number(x.unidades) || 0; p.hs.push(Number(x.horas) || 0); if (!p.data && x.data) p.data = x.data; m.set(k, p); });
   return [...m.values()].map(p => { const hs = p.hs.filter(h => h > 0); return { data:p.data, unidades:p.unidades, horas:new Set(hs).size <= 1 ? (hs[0] || 0) : hs.reduce((s, h) => s + h, 0) }; });
 }
+
 
 /* ---------- contas e gráficos ---------- */
 const somaRA = (l, k) => l.reduce((s, x) => s + (Number(x[k]) || 0), 0);
@@ -11206,7 +11218,7 @@ function blocosRA(sec, l, ano) {
         ['Horas gastas', hRA(h), `${h.toLocaleString('pt-BR', { maximumFractionDigits:2 })} horas`, 'warn'], ['Tempo médio por pedido', tm ? (tm < 1 ? `${fmtN(Math.round(tm * 60))} min` : hRA(tm)) : '—', tm ? `${fmtHMS(tm)} (h:mm:ss)` : ''],
         ['Melhor mês', mp[mm] ? fmtN(mp[mm]) : '—', mp[mm] ? `${MESES_N[mm]} · pedidos` : ''], ['SKU mais solicitado', sku[0]?.[0] || '—', sku[0] ? `${fmtN(sku[0][1])} un.` : '']],
       linhas:[[G('col', 'Pedidos por mês', { vals:mp }), G('col', 'Unidades enviadas por mês', { vals:mesesRA(ok, 'unidades') })],
-        [G('col', 'Horas por mês', { vals:mesesRA(P, 'horas').map(v => Math.round(v * 10) / 10), fmt:h1, fmtc:h1, suf:' h' }), G('hbar', 'SKUs que mais saíram (unidades)', { pares:sku, lim:10, vaz:'Sem pedidos de amostra no ano.' })]] }; }
+        [G('col', 'Horas por mês', { vals:mesesRA(P, 'horas').map(v => Math.round(v * 10) / 10), fmt:h1, fmtc:h1, suf:' h' }), G('hbar', `SKUs que mais saíram (unidades)${sku.length > 10 ? ` · 10 de ${fmtN(sku.length)}` : ''}`, { pares:sku.slice(0, 10), lim:10, vaz:'Sem pedidos de amostra no ano.' })]] }; }
   if (sec === 'nc') { const rnc = l.filter(x => x.tipo === 'RNC'), oc = l.filter(x => x.tipo === 'Ocorrência'), av = l.filter(x => x.tipo === 'Avaria');
     return { kpis:[['RNCs', fmtN(rnc.length), `${fmtN(rnc.filter(x => x.status === 'Fechada').length)} fechada(s)`, 'err'], ['Ocorrências', fmtN(oc.length), ''], ['Avarias', fmtN(av.length), ''], ['Em aberto', fmtN(l.filter(x => x.status === 'Aberta').length), `de ${fmtN(l.length)} registros`, 'warn']],
       linhas:[[G('col', 'Ocorrências por mês', { vals:mesesRA(oc) }), G('col', 'RNC por mês', { vals:mesesRA(rnc) })],
