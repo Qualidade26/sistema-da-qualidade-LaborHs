@@ -720,8 +720,10 @@ td.mz-na{color:var(--muted); font-weight:400;}
 .ra-fonte{font-size:12px; padding:4px 10px; border-radius:999px; background:#eef3fb; color:var(--navy-800);} .ra-fonte.plan{background:#fff7e6; color:#8a5300;}
 .ra-g2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px;} .ra-g3{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:12px;}
 .ra-graf{border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--card-bg); min-width:0;} .ra-graf + .ra-graf{margin-top:0;} section.ra-sec > .ra-graf{margin-top:12px;}
-.ra-graf .hb-l{grid-template-columns:minmax(90px,34%) 1fr auto;} .ra-graf .hb-v, .ra-graf .hb2-v{min-width:44px; white-space:nowrap; text-align:right;} .ra-page .kpi .val.ra-longo{font-size:18px; white-space:nowrap;} .ra-graf .hb-n, .ra-graf .hb2-n{min-width:0;} section.ra-sec > .ra-graf{margin-top:12px;}
+.ra-graf .hb-l{grid-template-columns:minmax(90px,34%) 1fr auto;} .ra-g2 .ra-graf .hb-l, .ra-g2 .ra-graf .hb2-l, .ra-grupo > .ra-graf .hb2-l, section.ra-sec > .ra-graf .hb2-l{grid-template-columns:minmax(110px,42%) 1fr auto;} .ra-graf .hb-v, .ra-graf .hb2-v{min-width:44px; white-space:nowrap; text-align:right;} .ra-page .kpi .val.ra-longo{font-size:18px; white-space:nowrap;} .ra-graf .hb-n, .ra-graf .hb2-n{min-width:0;} section.ra-sec > .ra-graf{margin-top:12px;}
 .ra-graf .chart-tit{font-size:13px; font-weight:700; color:var(--navy-800); margin-bottom:6px;}
+.ra-grupo{border-top:1px dashed var(--line); padding-top:12px; margin-top:12px;} .ra-grupo:first-child{border-top:0; padding-top:0; margin-top:0;} .ra-grupo h4{margin:0 0 10px; font-size:15px; color:var(--navy-800);}
+.ra-nota{margin-top:10px; font-size:12.5px; color:var(--muted); background:#f6f8fc; border:1px solid var(--line); border-radius:8px; padding:7px 12px;}
 .ra-texto{margin-top:12px; background:#f6f9fe; border:1px solid #dbe6fb; border-radius:10px; padding:10px 14px; font-size:13.5px; line-height:1.55;}
 .ra-leg{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:8px;} .ra-leg i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
 .ra-emp{display:flex; gap:2px; background:none !important;} .ra-emp span{display:block; height:100%; border-radius:3px;}
@@ -6661,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.24';
+const SGQ_VERSAO = '3.25';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11053,9 +11055,11 @@ const COLS_RA = {
     ['custo_produto', 'CUSTO DO PRODUTO (NF) / CUSTO TOTAL', /CUSTO TOTAL|CUSTO.*PRODUTO|CUSTO.*\bNF|^NF\b|LABOR|^VALOR/, 'n'], ['custo_ambiental', 'CUSTO AMBIENTAL', /AMBIENTAL|DESTINA/, 'n'], ['mao_obra', 'MÃO DE OBRA AMBIENTAL (R$)', /M[AÃ]O DE OBRA/, 'n'], ['nota', 'NOTA DE DESCARTE', /NOTA|MTR|CDF|DOCUMENTO/],
     ['fabricante', 'FABRICANTE', /FABRIC/], ['h_qualidade', 'HORAS-HOMEM QUALIDADE', /HORA.*QUALIDADE/, 'h'], ['h_terceirizado', 'HORAS-HOMEM TERCEIRIZADO', /HORA.*TERC|HORA.*TECEI/, 'h'],
     ['classificacao', 'CLASSIFICAÇÃO (DESCARTE / DOAÇÃO)', /CLASSIFICA/], ['status', 'PROCESSO FINALIZADO (SIM / NÃO)', /FINALIZ|^STATUS|^SITUA/]],
-  retrabalho:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['lote', 'LOTE', /^LOTE/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/], ['pais', 'PAÍS DE ORIGEM', /PA[IÍ]S|ORIGEM/],
-    ['causa', 'CAUSA', /CAUSA|MOTIVO|PROBLEMA/], ['quantidade', 'QUANTIDADE', /QUANT|^QTD/, 'n'], ['custo_insumo', 'CUSTO COM INSUMO', /INSUMO/, 'n'], ['custo_terceirizado', 'CUSTO TERCEIRIZADO', /CUSTO.*TERCEIR/, 'n'],
-    ['h_qualidade', 'HORAS QUALIDADE', /HORA.*QUALIDADE/, 'h'], ['h_logistica', 'HORAS LOGÍSTICA', /HORA.*LOG/, 'h'], ['h_terceirizado', 'HORAS TERCEIRIZADO', /HORA.*TERCEIR/, 'h']],
+  retrabalho:[['data', 'DATA (DO DESVIO)', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO / PRODUTO', /^COD|^SKU|^ITEM$|^PRODUTO$/], ['lote', 'LOTE', /^LOTE/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/], ['pais', 'PAÍS DE ORIGEM', /PA[IÍ]S|ORIGEM/],
+    ['causa', 'CAUSA / MOTIVO', /CAUSA|MOTIVO|PROBLEMA/], ['quantidade', 'QUANTIDADE (IMPACTADA)', /QUANT|^QTD/, 'n'], ['custo_insumo', 'CUSTO COM INSUMO', /INSUMO/, 'n'], ['custo_terceirizado', 'CUSTO TERCEIRIZADO', /CUSTO.*TERCEIR/, 'n'],
+    ['h_qualidade', 'HORAS QUALIDADE', /HORA.*QUALIDADE/, 'h'], ['h_logistica', 'HORAS LOGÍSTICA', /HORA.*LOG/, 'h'], ['h_terceirizado', 'HORAS TERCEIRIZADO', /HORA.*TERCEIR/, 'h'],
+    ['custo_proprio', 'CUSTO DO TIME PRÓPRIO', /CUSTO.*(PROPRIO|TIME)/, 'n'], ['processos', 'TOTAL PROCESSOS', /TOTAL PROCESSO|^PROCESSOS?$/, 'n'], ['po', 'PO / TICKET', /^PO\b|^P\.O|TICKET/],
+    ['status', 'STATUS DO RETRABALHO', /^STATUS/], ['valor', 'CUSTO TOTAL (VALOR DOS PRODUTOS)', /CUSTO TOTAL|^VALOR/, 'n'], ['tipo', 'TIPO (IMPORTAÇÃO / TRANSPORTE)', /^TIPO/]],
   nc:[['data', 'DATA', /^DATA|ABERTURA|^MES$|^MÊS$/, 'd'], ['tipo', 'TIPO (RNC / OCORRÊNCIA / AVARIA)', /^TIPO/], ['origem', 'ORIGEM', /ORIGEM/], ['causa', 'CAUSA', /CAUSA|CLASSIFICA/],
     ['status', 'STATUS (ABERTA / FECHADA)', /STATUS|SITUA/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/]],
   amostras:[['data', 'DATA / MÊS DE SAÍDA', /^DATA|^MES\b/, 'd'], ['pedido', 'Nº DO PEDIDO / NF', /^PEDIDO|^N.{0,4}PEDIDO|^NUMERO DO PEDIDO|^NF$|^N.{0,4}NF\b|NOTA FISCAL/], ['cliente', 'CLIENTE', /CLIENTE|DESTINAT|SOLICITANTE/],
@@ -11094,7 +11098,7 @@ function sistemaRA(ano) {
     const hq = e => ds.filter(d => (d.equipe || 'Qualidade') === e).reduce((s, d) => s + Number(d.horas || 0), 0);
     return { data:t.data_inicio || String(t.criado_em || '').slice(0, 10), codigo:t.sku || '', lote:t.lote || '', fabricante:r.fabricante || p?.fabricante || 'Sem fabricante', pais:p?.pais_origem || 'Sem país',
       causa:r.causa || r.classificacao || r.problema || t.origem || 'Sem causa', quantidade:Number(t.quantidade || 0), custo_insumo:Number(t.custo_insumo || 0), custo_terceirizado:Number(t.custo_terceirizado || 0),
-      h_qualidade:ds.length ? hq('Qualidade') : Number(t.horas || 0), h_logistica:hq('Logística'), h_terceirizado:hq('Terceirizado') }; });
+      h_qualidade:ds.length ? hq('Qualidade') : Number(t.horas || 0), h_logistica:hq('Logística'), h_terceirizado:hq('Terceirizado'), processos:1, tipo:r.causador === 'Transportadora' ? 'Transporte' : 'Importação', status:t.status || '' }; });
   const CAUS = { Fornecedor:'Possível falha de fabricação', 'CD (interno)':'Possível falha de armazenagem', Transportadora:'Falha no transporte', Cliente:'Cliente' };
   D.nc = (S.regs || []).filter(r => no(r.data)).map(r => ({ data:r.data, tipo:r.tipo === 'rnc' ? 'RNC' : r.tipo === 'ocorrencia' ? 'Ocorrência' : 'Avaria', origem:r.origem || 'Sem origem',
     causa:CAUS[r.causador] || r.classificacao || r.causa || 'Sem causa', status:regFinal(r) ? 'Fechada' : 'Aberta', codigo:r.sku || '', fabricante:r.fabricante || '' }));
@@ -11116,20 +11120,27 @@ function valorRA(v, tipo, ano, bruto) {
   if (v === 0 || /^#(N\/?A|REF!|VALOR!|VALUE!|DIV\/0!|NOME\?|NAME\?|NUM!|NULO!|NULL!)/i.test(String(v).trim())) return '';   // PROCV sem resultado (0, #N/A) vale vazio
   return vazio(v) ? '' : String(v).trim();
 }
-function secaoDaAba(nome, linhas) {   // descobre a parte pela aba (nome) ou, sem nome conhecido, pelas colunas
-  const n = norm(nome);
-  const porNome = [['amostras', /AMOSTR|PEDIDO/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['retrabalho', /RETRABALH/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
+function secaoDaAba(nome, linhas) {   // descobre a parte pelo título da planilha, pelo nome da aba ou, sem isso, pelas colunas
+  const n = norm(nome), tit = linhas.filter(l => (l || []).some(c => !vazioRA(c))).slice(0, 8).map(l => l.map(c => norm(c)).join(' ')).join(' ');
+  if (/AMOSTR/.test(tit)) return 'amostras'; if (/AFERI|ESFIG/.test(tit)) return 'afericao'; if (/DESCART/.test(tit)) return 'descarte'; if (/RETRABALH/.test(tit)) return 'retrabalho';
+  const porNome = [['amostras', /AMOSTR|PEDIDO/], ['retrabalho', /RETRABALH/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
   if (porNome) return porNome[0];
-  const tit = linhas.filter(l => (l || []).some(c => !vazioRA(c))).slice(0, 8).map(l => l.map(c => norm(c)).join(' ')).join(' ');   // título da planilha (Controle de saída de amostra, Matriz controle de aferição)
-  if (/AMOSTR/.test(tit)) return 'amostras'; if (/AFERI|ESFIG/.test(tit)) return 'afericao'; if (/DESCART/.test(tit)) return 'descarte';
   let melhor = null, pts = 0;
   for (const [k] of SEC_RA) { const a = acharCabecalho(linhas, COLS_RA[k].map(c => [c[0], c[2]]), MIN_RA[k]); const q = a ? Object.keys(a.mapa).length : 0; if (q > pts) { pts = q; melhor = k; } }
   return pts >= 2 ? melhor : null;
 }
-function lerSecaoRA(sec, linhas, ano, brutas) {
+
+function condicaoColRA(linhas, ach) {   // a aba de transporte tem a condição (Bom / Avaria) numa coluna sem título
+  const cab = linhas[ach.linha] || [], usadas = Object.values(ach.mapa), corpo = linhas.slice(ach.linha + 1);
+  for (let j = 0; j < cab.length + 2; j++) { if (usadas.includes(j) || !vazioRA(cab[j])) continue;
+    const v = corpo.map(l => norm((l || [])[j])).filter(Boolean); if (v.length >= 2 && v.filter(x => /^(BOM|AVARIA)$/.test(x)).length / v.length >= 0.8) return j; }
+  return -1;
+}
+function lerSecaoRA(sec, linhas, ano, brutas, nomeAba = '') {
   const cols = COLS_RA[sec], ach = acharCabecalho(linhas, cols.map(c => [c[0], c[2]]), MIN_RA[sec]);
   if (!ach) return { erro:`não achei a coluna ${MIN_RA[sec].map(k => cols.find(c => c[0] === k)[1]).join(' / ')}` };
   const out = [], erros = []; let fora = 0, ultA = null, foraA = false, ign = 0;
+  const condCol = sec === 'retrabalho' ? condicaoColRA(linhas, ach) : -1;   // coluna sem título com Bom / Avaria
   const anoPlan = (linhas.slice(0, ach.linha + 1).map(l => (l || []).map(c => norm(c)).join(' ')).join(' ').match(/\bANO\s*(20\d\d)\b/) || [])[1];   // ex.: "ANO 2026" no alto da planilha
   for (let i = ach.linha + 1; i < linhas.length; i++) {
     const l = linhas[i]; if (!l || l.every(c => vazioRA(c))) continue;
@@ -11145,12 +11156,19 @@ function lerSecaoRA(sec, linhas, ano, brutas) {
         if (r.custo_ambiental || r.mao_obra || r.h_qualidade || r.h_terceirizado) { Object.assign(r, { codigo:'', lote:'', quantidade:0, motivo:'', custo_produto:0, fabricante:'', soLeva:1 }); out.push(r); }   // …mas o custo e as horas da leva de descarte anotados na linha ficam
         continue; }
       if (r.motivo) r.motivo = r.motivo.charAt(0).toUpperCase() + r.motivo.slice(1).toLowerCase(); }   // "vencido" = "Vencido"
-    if (r.data && anoRA(r.data) !== ano) { fora++; continue; }
+    if (r.data && anoRA(r.data) !== ano) { if (anoPlan === ano) r.data = null; else { fora++; continue; } }   // planilha do ano (título): a data de outro ano não tira a linha
+    if (sec === 'retrabalho') { if (condCol >= 0) { const c = norm(l[condCol]); r.condicao = /^BOM/.test(c) ? 'Bom' : /^AVARIA/.test(c) ? 'Avaria' : ''; }
+      r.tipo = /TRANSP/.test(norm(r.tipo)) || /TRANSPORT/.test(norm(nomeAba)) ? 'Transporte' : /IMPORT|FORNEC/.test(norm(r.tipo)) ? 'Importação' : /TRANSPORT|DEVOLU/.test(norm(r.causa)) ? 'Transporte' : 'Importação';
+      if (r.pais) r.pais = r.pais.charAt(0).toUpperCase() + r.pais.slice(1).toLowerCase();   // "china", "EGITO"
+      r.causa = String(r.causa || '').replace(/[.\s]+$/, '');
+      if (!r.codigo && !r.quantidade && !r.processos && !r.h_qualidade && !r.custo_insumo) continue; }   // linha só com observação
     if (sec === 'nc') { const t = norm(r.tipo); r.tipo = /RNC|NAO CONF/.test(t) ? 'RNC' : /OCORR/.test(t) ? 'Ocorrência' : /AVARIA/.test(t) ? 'Avaria' : r.tipo; r.status = /FECH|ENCERR|CONCLU|RESOLV|LIBERAD/.test(norm(r.status)) ? 'Fechada' : 'Aberta'; }
     out.push(r);
   }
-  if (sec === 'amostras' && out.length && out.filter(x => x.inicio).length / out.length >= 0.8) out.forEach(x => delete x.inicio);   // data em todas as linhas: um pedido por número
-  return { linhas:out, erros, fora, ign, colunas:Object.keys(ach.mapa).map(k => cols.find(c => c[0] === k)[1]) };
+  if (sec === 'amostras' && out.length && out.filter(x => x.inicio).length / out.length >= 0.8) out.forEach(x => delete x.inicio);
+  if (sec === 'retrabalho' && out.some(x => x.processos > 0)) { let ini = null;   // processo em blocos: a linha com "Total Processos" abre o processo; as de baixo são outros itens dele
+    out.forEach(x => { if (x.processos > 0) ini = x; else if (ini) { ['pais', 'po', 'data', 'status'].forEach(k => { if (!x[k]) x[k] = ini[k]; }); if (!x.causa) x.causa = ini.causa; } }); }   // data em todas as linhas: um pedido por número
+  return { linhas:out, erros, fora, ign, colunas:Object.keys(ach.mapa).map(k => cols.find(c => c[0] === k)[1]).concat(condCol >= 0 ? ['CONDIÇÃO (BOM / AVARIA)'] : []) };
 }
 async function carregarRA(ano) {
   try { S.raPlan = await db(sb.from('sgq_rel_anual').select('*').eq('ano', Number(ano))); S.sqlRA = true; } catch { S.raPlan = []; S.sqlRA = false; }
@@ -11227,13 +11245,24 @@ function blocosRA(sec, l, ano) {
       linhas:temMes ? [[motivo, G('col', 'Custo mensal · produto (R$)', { vals:mesesRA(l, 'custo_produto'), fmt:fmtBrl0 })],
         [G('emp', 'Custo com ambiental por mês', { linhas:MESES_C.map((m, i) => [m, [ma[i], mm[i]]]).filter(([, v]) => v[0] || v[1]), nomes:['Custo descarte ambiental', 'Custo mão de obra ambiental'], fmt:brl, ordem:false })]]
         : [fab.length ? [motivo, G('hbar', `Custo por fabricante${fab.length > 10 ? ` · 10 de ${fmtN(fab.length)}` : ''}`, { pares:fab.slice(0, 10), fmt:brl, lim:10 })] : [motivo]] }; }
-  if (sec === 'retrabalho') { const fab = x => x.fabricante || 'Sem fabricante';
-    return { kpis:[['Retrabalhos', fmtN(l.length), `${fmtN(somaRA(l, 'quantidade'))} un.`, 'pos'], ['Custo com insumo', brl(somaRA(l, 'custo_insumo')), ''], ['Custo terceirizado', brl(somaRA(l, 'custo_terceirizado')), ''],
-        ['Horas-homem', hRA(somaRA(l, 'h_qualidade') + somaRA(l, 'h_logistica') + somaRA(l, 'h_terceirizado')), `Qualidade ${hRA(somaRA(l, 'h_qualidade'))}`, 'warn']],
-      linhas:[[G('hbar', 'País de origem', { pares:porRA(l, x => x.pais || 'Sem país'), lim:8 }), G('hbar', 'Retrabalho por fabricante', { pares:porRA(l, fab), lim:10 }), G('hbar', 'Causa do retrabalho', { pares:porRA(l, x => x.causa || 'Sem causa'), lim:10 })],
-        [G('hbar', 'Custo com insumo por fabricante', { pares:porRA(l, fab, 'custo_insumo'), fmt:brl, lim:10, vaz:'Sem custo com insumo.' }), G('hbar', 'Custo retrabalho terceirizado', { pares:porRA(l, fab, 'custo_terceirizado'), fmt:brl, lim:10, vaz:'Sem retrabalho terceirizado.' })],
-        [G('emp', 'Horas-homem por fabricante', { linhas:porRA(l, fab).map(([f]) => { const d = l.filter(x => fab(x) === f); return [f, [somaRA(d, 'h_qualidade'), somaRA(d, 'h_logistica'), somaRA(d, 'h_terceirizado')]]; }),
-          nomes:['Horas-homem Qualidade', 'Horas-homem Logística', 'Horas-homem Terceirizado'], fmt:v => fmtN(Math.round(v)) })]] }; }
+  if (sec === 'retrabalho') { const fab = x => x.fabricante || 'Sem fabricante', emBloco = l.some(x => x.processos > 0);
+    const proc = d => emBloco ? d.filter(x => x.processos > 0) : d, nProc = d => emBloco ? somaRA(proc(d), 'processos') : d.length, nPor = (d, k) => porRA(proc(d), k, emBloco ? 'processos' : null);
+    const imp = l.filter(x => x.tipo !== 'Transporte'), tr = l.filter(x => x.tipo === 'Transporte'), and = proc(imp).filter(x => x.status && !/FINALIZ|CONCLU/.test(norm(x.status))).length;
+    const hq = somaRA(imp, 'h_qualidade'), hl = somaRA(imp, 'h_logistica'), ht = somaRA(imp, 'h_terceirizado'), ci = somaRA(imp, 'custo_insumo'), cp = somaRA(imp, 'custo_proprio'), ct = somaRA(imp, 'custo_terceirizado');
+    const unT = somaRA(tr, 'quantidade'), bom = somaRA(tr.filter(x => x.condicao === 'Bom'), 'quantidade'), av = somaRA(tr.filter(x => x.condicao === 'Avaria'), 'quantidade'), pc = v => unT ? fmtPct(v / unT) : '—', jun = ps => ps.filter(p => p[1]).map(p => `${p[0]} ${p[2](p[1])}`).join(' · ') || '—';
+    const fabs = d => porRA(proc(d), fab, emBloco ? 'processos' : null).map(([f]) => f);
+    return { grupos:[
+      { sub:'🏭 Importação · retrabalho dos fornecedores', kpis:[['Processos', fmtN(nProc(imp)), `${fmtN(somaRA(imp, 'quantidade'))} un. impactadas${and ? ` · ${fmtN(and)} em andamento` : ''}`, 'pos'],
+          ['Horas-homem', hRA(hq + hl + ht), jun([['Qualidade', hq, hRA], ['Logística', hl, hRA], ['Terceirizado', ht, hRA]]), 'warn'],
+          ['Custo do retrabalho', brl(ci + cp + ct), jun([['insumos', ci, brl], ['time próprio', cp, brl], ['terceirizado', ct, brl]])], ['Fabricantes', fmtN(fabs(imp).length), `${fmtN(porRA(proc(imp), x => x.pais || '').filter(p => p[0] && p[0] !== '—').length)} país(es) de origem`]],
+        linhas:[[G('hbar', 'Causa do retrabalho (processos)', { pares:nPor(imp, x => x.causa || 'Sem causa'), lim:10, vaz:'Sem retrabalho de importação.' }), G('hbar', 'País de origem (processos)', { pares:nPor(imp, x => x.pais || 'Sem país'), lim:8, vaz:'Sem retrabalho de importação.' })],
+          [G('hbar', 'Retrabalho por fabricante (processos)', { pares:nPor(imp, fab), lim:10, vaz:'Sem retrabalho de importação.' }), G('emp', 'Horas-homem por fabricante', { linhas:fabs(imp).map(f => { const d = imp.filter(x => fab(x) === f); return [f, [somaRA(d, 'h_qualidade'), somaRA(d, 'h_logistica'), somaRA(d, 'h_terceirizado')]]; }), nomes:['Qualidade', 'Logística', 'Terceirizado'], fmt:hRA })],
+          [G('emp', 'Custo do retrabalho por fabricante', { linhas:fabs(imp).map(f => { const d = imp.filter(x => fab(x) === f); return [f, [somaRA(d, 'custo_insumo'), somaRA(d, 'custo_proprio'), somaRA(d, 'custo_terceirizado')]]; }), nomes:['Insumos', 'Time próprio', 'Terceirizado'], fmt:brl })]] },
+      { sub:'🚚 Transporte · avarias e devoluções', nota:'Transportadora: o dado passa a ser controlado em 2027; aí entra o gráfico por transportadora.', kpis:[['Processos', fmtN(nProc(tr)), `${fmtN(unT)} un. impactadas`, 'pos'],
+          ['Recuperadas (bom)', fmtN(bom), `${pc(bom)} das impactadas`, 'ok'], ['Com avaria', fmtN(av), `${pc(av)} das impactadas`, 'err'],
+          ['Valor dos produtos', brl(somaRA(tr, 'valor')), `avaria ${brl(somaRA(tr.filter(x => x.condicao === 'Avaria'), 'valor'))}`], ['Horas-homem', hRA(somaRA(tr, 'h_qualidade') + somaRA(tr, 'h_logistica')), 'Qualidade / Logística', 'warn']],
+        linhas:[[G('hbar', 'Motivo (processos)', { pares:nPor(tr, x => x.causa || 'Sem motivo'), lim:8, vaz:'Sem retrabalho por transporte.' }),
+          G('emp', 'Unidades por fabricante', { linhas:porRA(tr, fab, 'quantidade').map(([f]) => { const d = tr.filter(x => fab(x) === f); return [f, [somaRA(d.filter(x => x.condicao !== 'Avaria'), 'quantidade'), somaRA(d.filter(x => x.condicao === 'Avaria'), 'quantidade')]]; }), nomes:['Recuperadas (bom)', 'Avaria'], fmt:fmtN })]] }] }; }
   if (sec === 'amostras') { const ok = l.filter(x => !cancRA(x)), P = pedidosRA(l), un = somaRA(ok, 'unidades'), h = somaRA(P, 'horas'), canc = new Set(l.filter(cancRA).map((x, i) => norm(x.pedido) || 'c' + i)).size;
     const mp = mesesRA(P), mm = mp.indexOf(Math.max(...mp)), nm = mp.filter(v => v).length, sku = porRA(ok, x => x.codigo || 'Sem SKU', 'unidades'), tm = P.length ? h / P.length : 0, h1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits:1 });
     return { kpis:[['Pedidos', fmtN(P.length), `média ${fmt1(P.length / (nm || 1))} por mês${canc ? ` · ${fmtN(canc)} cancelado(s) fora` : ''}`, 'pos'], ['Unidades enviadas', fmtN(un), `${fmtN(sku.length)} SKU(s)`],
@@ -11255,6 +11284,10 @@ function grafHTML(g) {
 }
 function corpoRA(sec, l, ano) {
   const b = blocosRA(sec, l, ano);
+  if (b.grupos) return b.grupos.map(g => `<div class="ra-grupo"><h4>${esc(g.sub)}</h4>${corpoBlocoRA(g)}${g.nota ? `<div class="ra-nota">ⓘ ${esc(g.nota)}</div>` : ''}</div>`).join('');
+  return corpoBlocoRA(b);
+}
+function corpoBlocoRA(b) {
   return `<div class="grid g-kpi">${b.kpis.map(k => kpiRA(...k)).join('')}</div>`
     + b.linhas.map(r => r.length === 1 ? grafHTML(r[0]) : `<div class="ra-g${r.length}">${r.map(grafHTML).join('')}</div>`).join('')
     + (b.texto ? `<div class="ra-texto">${b.texto}</div>` : '');
@@ -11360,11 +11393,18 @@ async function pdfRA(D, ano) {
     y = novaPagina(nome);
     txt(M, y + 4, `${nome} · ${ano}`, { tam:13, b:true, cor:AZUL }); txt(M, y + 16, sub, { tam:8, cor:MUTED });
     txt(PW - M, y + 4, fonteTxt(k), { tam:7.5, al:'d', cor:MUTED, w:LW * 0.5 }); y += 24;
-    const b = blocosRA(k, D[k].linhas, ano), nk = b.kpis.length || 1, kw = (LW - (nk - 1) * 10) / nk;
+    const bb = blocosRA(k, D[k].linhas, ano);
+    for (const [gi, b] of (bb.grupos || [bb]).entries()) {
+    if (gi) { y = novaPagina(nome); txt(M, y + 4, `${nome} · ${ano}`, { tam:13, b:true, cor:AZUL }); txt(M, y + 16, sub, { tam:8, cor:MUTED }); txt(PW - M, y + 4, fonteTxt(k), { tam:7.5, al:'d', cor:MUTED, w:LW * 0.5 }); y += 24; }
+    if (b.sub) { txt(M, y + 8, b.sub.replace(/^[^\wÀ-ÿ]+/, ''), { tam:11, b:true }); y += 16; }
+    const nk = b.kpis.length || 1, kw = (LW - (nk - 1) * 10) / nk;
     b.kpis.forEach((kp, i) => kpiBox(M + i * (kw + 10), y, kw, 50, kp)); y += 60;
     if (b.texto) { const ls = pdfQuebra(semTag(b.texto), LW - 20, 9); ret(M, y, LW, ls.length * 12 + 10, '#f2f6fd', '#d3e0f7'); ls.forEach((t, i) => txt(M + 10, y + 15 + i * 12, t, { tam:9 })); y += ls.length * 12 + 18; }
     const fim = PH - M - 14, n = b.linhas.length, gap = 10, rh = (fim - y - gap * (n - 1)) / n;
-    b.linhas.forEach(r => { const cw = (LW - gap * (r.length - 1)) / r.length; r.forEach((g, i) => graf(M + i * (cw + gap), y, cw, rh, g)); y += rh + gap; });
+    const fimB = b.nota ? fim - 14 : fim, rhB = (fimB - y - gap * (n - 1)) / n;
+    b.linhas.forEach(r => { const cw = (LW - gap * (r.length - 1)) / r.length; r.forEach((g, i) => graf(M + i * (cw + gap), y, cw, rhB, g)); y += rhB + gap; });
+    if (b.nota) txt(M, fim - 2, 'i  ' + b.nota, { tam:8, cor:MUTED });
+    }
   }
   paginas.push(ops);
   const N = paginas.length;
@@ -11397,11 +11437,12 @@ function imprimirRA() {   // a impressão do sistema mostra só a área de impre
   pa.innerHTML = `<div class="ra-imp">${document.querySelector('.ra-page').innerHTML}</div>`; pa.querySelectorAll('.ra-noprint, button').forEach(e => e.remove());
   setTimeout(() => { window.print(); setTimeout(() => { pa.innerHTML = ''; }, 800); }, 60);
 }
+const nProcRA = l => l.some(x => x.processos > 0) ? somaRA(l.filter(x => x.processos > 0), 'processos') : l.length;   // processos de retrabalho
 function resumoRA(D, ano) {   // os números do alto (tela e PDF)
   const L = k => D[k].linhas, desc = ['custo_produto', 'custo_ambiental', 'mao_obra'].reduce((s, k) => s + somaRA(L('descarte'), k), 0);
   return [['Quantidade que chegou', fmtN(somaRA(L('chegadas'), 'unidades')), `unidades · ${fmtN(distRA(L('chegadas'), 'processo'))} processo(s)`, 'pos'], ['Horas da qualidade', hRA(somaRA(L('horas'), 'horas')), 'atividades no ano', 'warn'],
     ['Aferidos', fmtN(somaRA(L('afericao'), 'quantidade')), brl(somaRA(L('afericao'), 'custo_gru')) + ' em GRU', ''], ['Custo de descarte', brl(desc), `${fmtN(L('descarte').filter(x => !x.soLeva).length)} item(ns)`, 'err'],
-    ['Retrabalhos', fmtN(L('retrabalho').length), `${fmtN(somaRA(L('retrabalho'), 'quantidade'))} un.`, ''], ['RNCs', fmtN(L('nc').filter(x => x.tipo === 'RNC').length), `${fmtN(L('nc').filter(x => x.tipo === 'Ocorrência').length)} ocorrência(s)`, ''], ['Pedidos de amostra', fmtN(pedidosRA(L('amostras')).length), `${fmtN(somaRA(L('amostras').filter(x => !cancRA(x)), 'unidades'))} un. · ${hRA(somaRA(pedidosRA(L('amostras')), 'horas'))}`, '']];
+    ['Retrabalhos', fmtN(nProcRA(L('retrabalho'))), `${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo !== 'Transporte')))} importação · ${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo === 'Transporte')))} transporte`, ''], ['RNCs', fmtN(L('nc').filter(x => x.tipo === 'RNC').length), `${fmtN(L('nc').filter(x => x.tipo === 'Ocorrência').length)} ocorrência(s)`, ''], ['Pedidos de amostra', fmtN(pedidosRA(L('amostras')).length), `${fmtN(somaRA(L('amostras').filter(x => !cancRA(x)), 'unidades'))} un. · ${hRA(somaRA(pedidosRA(L('amostras')), 'horas'))}`, '']];
 }
 async function pRelAnual() {
   const f = S.ra; $('view').innerHTML = '<div class="page"><div class="card vazio">Montando o relatório...</div></div>';
@@ -11445,24 +11486,25 @@ function subirRA(ano) {
     let brutas = {}; try { const buf = await file.arrayBuffer(), b0 = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));   // horas como 0:45:00 chegam como data: o número da célula dá as horas exatas
       if ((b0[0] === 0x50 && b0[1] === 0x4B) || (b0[0] === 0xD0 && b0[1] === 0xCF)) { const wb = XLSX.read(buf, { cellDates:false }); wb.SheetNames.forEach(n => { brutas[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, raw:true, defval:'' }); }); } } catch { brutas = {}; }
     const escolha = $('raSec').value; lidas = [];
-    for (const a of abas) { const sec = escolha || secaoDaAba(a.nome, a.linhas); if (!sec || lidas.some(x => x.sec === sec)) continue; const r = lerSecaoRA(sec, a.linhas, ano, brutas[a.nome]); lidas.push({ sec, aba:a.nome, ...r }); if (escolha) break; }
+    for (const a of abas) { const sec = escolha || secaoDaAba(a.nome, a.linhas); if (!sec || (sec !== 'retrabalho' && lidas.some(x => x.sec === sec))) continue; const r = lerSecaoRA(sec, a.linhas, ano, brutas[a.nome], a.nome); if (r.erro && lidas.some(x => x.sec === sec)) continue; lidas.push({ sec, aba:a.nome, ...r }); if (escolha && sec !== 'retrabalho') break; }
     const ok = lidas.filter(x => !x.erro && x.linhas.length);
     $('raPrev').innerHTML = !lidas.length ? '<div class="aviso">Não reconheci nenhuma parte nesta planilha. Escolha a parte acima ou use o Modelo das planilhas.</div>'
       : `<div class="tabela"><table class="hist-tab"><thead><tr><th>Parte</th><th>Aba</th><th class="n">Linhas de ${esc(ano)}</th><th class="n">Outro ano</th><th class="n">Com erro</th><th>Colunas reconhecidas</th></tr></thead><tbody>
         ${lidas.map(x => `<tr><td><b>${esc(SEC_RA.find(s => s[0] === x.sec)[2])}</b>${planRA(x.sec) ? '<div class="peq">substitui a planilha enviada antes</div>' : ''}</td><td>${esc(x.aba)}</td>${x.erro ? `<td colspan="4"><span class="err-txt">${esc(x.erro)}</span></td>` : `<td class="n"><b>${fmtN(x.linhas.length)}</b></td><td class="n">${fmtN(x.fora)}</td><td class="n" title="${esc(x.erros.slice(0, 8).map(e => `linha ${e[0]}: ${e[1]}`).join(' · '))}">${fmtN(x.erros.length)}</td><td class="peq">${esc(x.colunas.join(' · '))}</td>`}</tr>`).join('')}</tbody></table></div>
         ${lidas.filter(x => x.ign).map(x => `<div class="peq" style="margin-top:6px">${esc(SEC_RA.find(s => s[0] === x.sec)[2])}: ${fmtN(x.ign)} linha(s) ficaram de fora porque não foram descartadas (doação ou processo não finalizado). O custo ambiental e as horas da leva de descarte anotados nessas linhas continuam contando.</div>`).join('')}
         ${lidas.some(x => x.erros?.length) ? `<div class="peq" style="margin-top:6px">Linhas com erro (valor que não é número ou data): ${esc(lidas.flatMap(x => (x.erros || []).slice(0, 5).map(e => `${SEC_RA.find(s => s[0] === x.sec)[2]} linha ${e[0]} (${e[1]})`)).join(' · '))}</div>` : ''}`;
-    $('raOk').disabled = !ok.length; $('raOk').textContent = ok.length ? `Gravar ${ok.length} parte(s) para ${ano}` : 'Gravar';
+    const nPartes = new Set(ok.map(x => x.sec)).size; $('raOk').disabled = !ok.length; $('raOk').textContent = ok.length ? `Gravar ${nPartes} parte(s) para ${ano}` : 'Gravar';
     $('raOk').dataset.arq = file.name;
   };
   $('raArq').onchange = ler; $('raSec').onchange = ler;
   $('raOk').onclick = async () => {
     const ok = lidas.filter(x => !x.erro && x.linhas.length), arq = $('raOk').dataset.arq; $('raOk').disabled = true;
     try {
-      for (const x of ok) { const d = { ano:Number(ano), secao:x.sec, arquivo:`${arq} · aba ${x.aba}`, linhas:x.linhas, total_linhas:x.linhas.length, enviado_por:S.perfil.nome, enviado_em:new Date().toISOString() }, p = planRA(x.sec);
+      const grupos = [...new Set(ok.map(x => x.sec))].map(sec => { const xs = ok.filter(x => x.sec === sec); return { sec, aba:xs.map(x => x.aba.trim()).join(' + '), linhas:xs.flatMap(x => x.linhas) }; });   // as abas da mesma parte (retrabalho: importação + transporte) vão juntas
+      for (const x of grupos) { const d = { ano:Number(ano), secao:x.sec, arquivo:`${arq} · aba ${x.aba}`, linhas:x.linhas, total_linhas:x.linhas.length, enviado_por:S.perfil.nome, enviado_em:new Date().toISOString() }, p = planRA(x.sec);
         if (p) await db(sb.from('sgq_rel_anual').update(d).eq('id', p.id)); else await db(sb.from('sgq_rel_anual').insert(d)); }
-      logar('Relatório anual', `${ano}: planilha ${arq} · ${ok.map(x => `${SEC_RA.find(s => s[0] === x.sec)[2]} (${x.linhas.length})`).join(', ')}`);
-      fecharModal(); toast(`Planilha gravada para ${ano}: ${ok.length} parte(s).`, 'ok'); pRelAnual();
+      logar('Relatório anual', `${ano}: planilha ${arq} · ${grupos.map(x => `${SEC_RA.find(s => s[0] === x.sec)[2]} (${x.linhas.length})`).join(', ')}`);
+      fecharModal(); toast(`Planilha gravada para ${ano}: ${grupos.length} parte(s).`, 'ok'); pRelAnual();
     } catch (e) { $('raOk').disabled = false; toast(/secao_check|check constraint/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 30 do supabase_sgq.sql (ou o script inteiro de novo) para subir a planilha das amostras.' : /sgq_rel_anual/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 29 do supabase_sgq.sql para subir as planilhas do relatório anual.' : erroMsg(e), 'erro'); }
   };
 }
