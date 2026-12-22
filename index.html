@@ -1041,7 +1041,7 @@ const CHAVES = [   // edit: true = "só ver" ou "ver e editar" · false = só ve
   { k:'rec.lista', nome:'Pós-venda · Reclamações', edit:true, dica:'Editar = tratar: etapas, status, ações, evidências, alterar dados.' },
   { k:'rec.nova', nome:'Pós-venda · Nova reclamação', edit:'so', dica:'Cadastrar reclamações.' },
   { k:'tecno', nome:'Pós-venda · Tecnovigilância', edit:true, dica:'Editar = notificação, rastreabilidade do produto, códigos, conclusão e parecer (matriz LM.SQ.009).' },
-  { k:'pv.devol', nome:'Pós-venda · Devoluções de clientes', edit:true, dica:'Editar = registrar a devolução que chegou ao CD e fazer a análise da Qualidade (motivo, avaria, quem causou, retrabalho).' },
+  { k:'pv.devol', nome:'Pós-venda · Devoluções de clientes', edit:true, dica:'Editar = cadastrar a devolução, registrar a conferência do CD (avaria, ressalva no CT-e, transportadora; abre a avaria) e a resolução.' },
   { k:'relatorios', nome:'Pós-venda · Relatórios', edit:false },
   { k:'forn.painel', nome:'Fornecedores · Dashboard (com indicadores e ranking)', edit:false },
   { k:'forn.cad', nome:'Fornecedores · Fabricantes e fornecedores (cadastro e homologação)', edit:true },
@@ -1306,7 +1306,7 @@ const PAGINAS = {
   pvpainel:   { ico:'📈', nome:'Dashboard',       titulo:'Pós-venda · Dashboard', sub:'Indicadores das reclamações e da tecnovigilância' },
   lista:      { ico:'📋', nome:'Reclamações',     titulo:'Reclamações',          sub:'Lista, fluxo de tratativa e controle de ações' },
   nova:       { ico:'➕', nome:'Nova reclamação', titulo:'Nova reclamação',      sub:'Cadastro de reclamação ou tecnovigilância · o Nº do ticket é gerado na sequência' },
-  devolucoes: { ico:'📦', nome:'Devoluções de clientes', titulo:'Devoluções de clientes', sub:'Recebimento no CD e análise da Qualidade: motivo, avaria, quem causou e retrabalho' },
+  devolucoes: { ico:'📦', nome:'Devoluções de clientes', titulo:'Devoluções de clientes', sub:'Chegada no CD, conferência (avaria, ressalva no CT-e, transportadora), Qualidade e resolução' },
   tecno:      { ico:'🩺', nome:'Tecnovigilância', titulo:'Tecnovigilância',      sub:'Matriz de controle de notificação (LM.SQ.009): rastreabilidade, códigos, investigação e conclusão' },
   relatorios: { ico:'📊', nome:'Relatórios',      titulo:'Relatórios',           sub:'Paretos e indicadores automáticos' },
   fornpainel: { ico:'📈', nome:'Dashboard',       titulo:'Fornecedores · Dashboard', sub:'Índice médio, classificação, ranking e média por critério' },
@@ -3092,7 +3092,7 @@ async function abrirRegistro(id) {
       ${isAdmin() && !rets.length && !descs.length ? `<button class="btn perigo small" onclick="excluirRegistro(${id})">Excluir</button>` : ''}
       <button class="btn small" onclick="fecharModal()">Fechar</button></div></div>
     ${!r.destinacao && !fin ? '<div class="aviso">⚠ Sem destinação final: este registro não pode ser encerrado até definir Retrabalho, Descarte, Devolução ao fornecedor ou Liberado no estado.</div>' : ''}
-    ${dv ? `<div class="aviso azul">📦 Ligada à devolução <a href="#" onclick="abrirDev(${dv.id});return false"><b>${cod('devolucao', dv.numero)}</b></a> · ${esc(dv.cliente)}${dv.nf_devolucao ? ' · NF ' + esc(dv.nf_devolucao) : ''}${dv.transportadora ? ' · ' + esc(dv.transportadora) : ''}${avariaDev(dv) ? ` · ${fmtN(volAvDev(dv))} de ${fmtN(dv.volumes)} volume(s) avariado(s) · ressalva no CT-e: ${snTxt(dv.ressalva) || 'não informado'}` : ''}</div>` : ''}
+    ${dv ? `<div class="aviso azul">📦 Aberta na conferência da devolução <a href="#" onclick="abrirDev(${dv.id});return false"><b>${cod('devolucao', dv.numero)}</b></a> · ${esc(dv.cliente)}${dv.nf_devolucao ? ' · NF ' + esc(dv.nf_devolucao) : ''}${dv.transportadora ? ' · ' + esc(dv.transportadora) : ''}${avariaDev(dv) ? ` · ${fmtN(volAvDev(dv))} de ${fmtN(dv.volumes)} volume(s) avariado(s) · ressalva no CT-e: ${snTxt(dv.ressalva) || 'não informado'}` : ''}</div>` : ''}
     ${tvLigados.length ? `<div class="aviso azul">🩺 Vinculada à tecnovigilância: ${tvLigados.map(x => pode('tecno') ? `<a href="#" onclick="abrirTV(${x.id});return false">reclamação Nº ${tk(x.numero)}${x.tv.numero_notificacao ? ' · notificação ' + esc(x.tv.numero_notificacao) : ''}</a>` : `reclamação Nº ${tk(x.numero)}`).join(', ')}</div>` : ''}
     <div class="ficha-box"><h4>Andamento</h4>${stepperReg(r)}</div>
     <div class="ficha-box"><h4>Material</h4><div class="ver-grid">
@@ -3113,7 +3113,7 @@ async function abrirRegistro(id) {
       : '<div class="peq">Ainda sem destinação.</div>'}</div>
     <div class="ficha-box"><h4>Evidências</h4><div id="arqL" class="peq">Carregando...</div>
       ${ed ? `<label class="btn secondary small" style="display:inline-block;margin-top:10px">📎 Anexar<input type="file" id="arqAdd" multiple hidden accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></label>` : ''}
-      ${dv ? `<div class="peq" style="margin:12px 0 6px"><b>Da devolução ${cod('devolucao', dv.numero)}</b>:</div><div id="arqDv" class="peq">Carregando...</div>` : ''}</div>
+      ${dv ? `<div class="peq" style="margin:12px 0 6px"><b>Da devolução ${cod('devolucao', dv.numero)}</b> (conferência do CD):</div><div id="arqDv" class="peq">Carregando...</div>` : ''}</div>
     <div class="ficha-box"><h4>Histórico</h4><div id="rgHist" class="peq">Carregando...</div></div>`, true);
   if (dv) listarArquivos('devolucao', dv.id, 'arqDv', false);
   if ($('arqAdd')) $('arqAdd').onchange = async e => { const fs = [...e.target.files]; if (!fs.length) return; $('arqL').textContent = 'Enviando...'; await enviarArquivos('registro', id, fs); listarArquivos('registro', id, 'arqL', ed); };
@@ -3628,7 +3628,7 @@ function pRastreio() {
     const ok = (...v) => v.some(x => x && norm(x).includes(b));
     const pos = S.pos.filter(p => ok(p.po, p.processo, p.numero_dump, p.nf) || itensDoPo(p.id).some(i => ok(i.sku, i.lote)));
     const recs = S.recs.filter(r => ok(r.codigo, r.lote, (r.tv || {}).numero_notificacao)), rncTV = new Set(recs.map(r => (r.tv || {}).rnc_id).filter(Boolean));
-    const devs = (S.devs || []).filter(d => ok(cod('devolucao', d.numero), d.nf_devolucao, d.nf_venda, d.cte, d.ticket) || (d.itens || []).some(i => ok(i.sku, i.lote))), devIds = new Set(devs.map(d => d.id));
+    const devs = (S.devs || []).filter(d => ok(cod('devolucao', d.numero), d.nf_devolucao, d.nf_venda, d.cte) || (d.itens || []).some(i => ok(i.sku, i.lote))), devIds = new Set(devs.map(d => d.id));
     const regs = S.regs.filter(r => ok(r.po, r.sku, r.lote, cod(r.tipo, r.numero)) || rncTV.has(r.id) || devIds.has(r.devolucao_id)), rets = S.rets.filter(t => ok(t.sku, t.lote, cod('retrabalho', t.numero)) || regs.some(r => r.id === t.registro_id));
     const descs = S.descs.filter(d => ok(d.sku, d.lote, cod('descarte', d.numero)) || regs.some(r => r.id === d.registro_id));
     const ev = [];
@@ -3652,7 +3652,7 @@ function pRastreio() {
       if (t.concluida) ev.push([t.data_conclusao || r.data_encerramento || r.data_abertura, '🏁', `Tecnovigilância Nº ${tk(r.numero)}: análise concluída${t.conclusao ? ' · ' + t.conclusao : ''}`, t.parecer || '', abrir]); });
     devs.forEach(d => { const abrir = pode('pv.devol') ? `abrirDev(${d.id})` : '';
       ev.push([String(d.criado_em).slice(0, 10), '📦', `Devolução ${cod('devolucao', d.numero)} cadastrada · ${d.cliente}`, [d.nf_devolucao && 'NF ' + d.nf_devolucao, d.motivo, (d.itens || []).map(i => `${i.sku || ''} lote ${i.lote || '—'}`).slice(0, 3).join(', ')].filter(Boolean).join(' · '), abrir]);
-      if (d.conferida) ev.push([d.data_chegada || String(d.conferido_em || '').slice(0, 10), '🔎', `${cod('devolucao', d.numero)}: análise da Qualidade · ${avariaDev(d) ? `avaria em ${fmtN(volAvDev(d))} volume(s)${d.causador ? ' · ' + d.causador : ''}` : 'sem avaria'}${d.gerou_retrabalho ? ' · gerou retrabalho' : ''}`, [d.motivo, d.transportadora, d.ticket && 'ticket ' + d.ticket, d.volumes != null && fmtN(d.volumes) + ' volume(s)'].filter(Boolean).join(' · '), abrir]);
+      if (d.conferida) ev.push([d.data_chegada || String(d.conferido_em || '').slice(0, 10), '🚚', `${cod('devolucao', d.numero)}: conferência no CD · ${avariaDev(d) ? `${fmtN(volAvDev(d))} volume(s) avariado(s)` : 'sem avaria'}`, [d.transportadora, d.cte && 'CT-e ' + d.cte, d.volumes != null && fmtN(d.volumes) + ' volume(s)', avariaDev(d) && `ressalva no CT-e: ${snTxt(d.ressalva) || 'não informado'}`].filter(Boolean).join(' · '), abrir]);
       if (d.resolucao) ev.push([d.data_resolucao || String(d.criado_em).slice(0, 10), '💰', `${cod('devolucao', d.numero)}: ${d.resolucao}`, d.cliente, abrir]); });
     ev.sort((a, c) => String(c[0]).localeCompare(String(a[0])));
     res = `<div class="grid g-kpi">${[['POs', pos.length], ['Avarias / RNC / Ocorrências', regs.length], ['Retrabalhos', rets.length], ['Descartes', descs.length], ['Reclamações', recs.length], ['Devoluções', devs.length]].map(([n, v]) => `<div class="kpi"><div class="rot">${n}</div><div class="val">${v}</div></div>`).join('')}</div>
@@ -6403,7 +6403,7 @@ const ABAS_PARAM = [   // k = alvo dos campos adicionais · tab = tabela onde fi
   { k:'descarte', g:'destinacao', pag:'descarte', nome:'Descarte', tab:'sgq_descartes', dados:() => S.descs, listas:['dest.motivo', 'dest.classif', 'dest.metodo'], onde:'novo descarte, registro do descarte, painel por motivo, ficha e Excel' },
   { k:'fornecedor', g:'fornecedores', pag:'fornlista', nome:'Fabricantes e fornecedores', tab:'sgq_fabricantes', dados:() => S.fabs, listas:['forn.tipo'], fixas:[['Homologação', HOMOLOG]], onde:'cadastro do fornecedor, ficha e Excel' },
   { k:'reclamacao', g:'posvenda', pag:'lista', nome:'Reclamações', tab:'pv_reclamacoes', dados:() => S.recs, listas:['motivo'], fixas:[['Status', STATUS], ['Controle de ações', ACOES], ['Classificação de risco', RISCOS], ['Resultado da análise', RESULTADOS]], onde:'Nova reclamação, Editar dados, ficha e Excel' },
-  { k:'devolucao', g:'posvenda', pag:'devolucoes', nome:'Devoluções de clientes', tab:'sgq_devolucoes', dados:() => S.devs || [], listas:['dev.motivo'], fixas:[['Quem causou a avaria', CAUSADORES], ['Situação', ['Aguardando análise', 'Analisada']]], onde:'cadastro da devolução, ficha e Excel' },
+  { k:'devolucao', g:'posvenda', pag:'devolucoes', nome:'Devoluções de clientes', tab:'sgq_devolucoes', dados:() => S.devs || [], listas:['dev.motivo', 'dev.resolucao'], fixas:[['Quem causou a avaria', CAUSADORES], ['Situação', ['Aguardando conferência', 'Em análise na Qualidade', 'Aguardando resolução', 'Encerrada']]], onde:'cadastro da devolução, ficha e Excel' },
   { k:'tecno', g:'posvenda', pag:'tecno', nome:'Tecnovigilância', listas:['tv.problema', 'tv.componente', 'tv.setor', 'tv.procedimento', 'pv.canal'], sem:true,
     fixas:[['Classificação da notificação', TV_CLASSIF], ['Comunicação ao fornecedor', TV_COMFORN], ['Evento adverso (determinação)', EVENTO_ADVERSO], ['Conclusão da investigação', TV_CONCLUSAO]] },
   { k:'transportadora', g:'fornecedores', pag:'transp', nome:'Transportadoras', tab:'sgq_transportadoras', dados:() => S.transps || [], onde:'cadastro da transportadora, ficha e Excel' },
@@ -6663,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.30';
+const SGQ_VERSAO = '3.29';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -6688,7 +6688,7 @@ const SINONIMOS = { relanual:'relatorio anual demonstrativo ano chegadas quantid
   lista:'reclamacao ticket', nova:'nova reclamacao cadastrar', rastreio:'rastrear lote historico linha do tempo', ia:'inteligencia artificial assistente chat pergunta',
   usuarios:'senha permissao acesso perfil', parametros:'lista selecao campo adicional configuracao', log:'atividades quem fez', home:'inicio painel',
   fornaval:'nota indice avaliacao', docsq:'pop it procedimento revisao', treinamentos:'matriz competencia colaborador', custos:'custo da qualidade', gtin:'ean codigo de barras dun',
-  devolucoes:'devolucao nf ticket zendesk analise avaria caixa amassada transportadora cliente quem causou retrabalho cd recebimento motivo', transp:'transportadora frete cte avaria transporte meta volumes ressalva' };
+  devolucoes:'devolucao nf cte conferencia avaria caixa amassada transportadora cd recebimento credito troca', transp:'transportadora frete cte avaria transporte meta volumes ressalva' };
 const ICO_SEC = { favoritos:'i-estrela', paineis:'i-painel', cadastros:'i-cad', processos:'i-proc', relatorios:'i-rel', admin:'i-adm', prefs:'i-pref', geral:'i-casa' };
 const icoSec = (k, emoji) => ICO_SEC[k] ? `<svg><use href="#${ICO_SEC[k]}"/></svg>` : esc(emoji || '•');
 const menuModulo = () => [['geral', '🏠', 'Início', ['home', 'rastreio']], ...Object.entries(GRUPOS).map(([g, x]) => [g, x.ico, x.nome, x.subs]), ['admin', '🛠️', 'Administração', ['parametros', 'usuarios', 'log']]];
@@ -6839,7 +6839,7 @@ function atualizarEstrela() {
 /* ---------- avisos (contadores) nas telas, pastas e seções ---------- */
 const BADGES_MENU = {
   certs:{ pags:['regpainel', 'certs'], n:() => (S.certs || []).filter(c => nivelCert(c) >= 2).length, dica:'Certificações em alerta crítico, de risco ou vencidas' },
-  devolucoes:{ pags:['devolucoes'], n:() => (S.devs || []).filter(d => !d.conferida).length, dica:'Devoluções aguardando a análise da Qualidade' },
+  devolucoes:{ pags:['devolucoes'], n:() => (S.devs || []).filter(d => !d.conferida).length, dica:'Devoluções aguardando a conferência do CD' },
   insp:{ pags:['insp'], n:() => (S.pos || []).filter(p => etapaDe(p) === 'inspecao').length, dica:'POs que chegaram ao CD aguardando inspeção ou liberação' },
 };
 function badgesMenu() {
@@ -7037,28 +7037,31 @@ const IO_ABAS = {
       C('contato', 'CONTATO'), C('telefone', 'TELEFONE'), C('email', 'E-MAIL')],
     antes:d => { d.tipo ||= 'Cliente final'; } },
   devolucoes:{ titulo:'Devoluções de clientes', item:'item devolvido', arq:'Devolucoes_de_clientes', tab:'sgq_devolucoes', perm:'pv.devol', alvo:'devolucao', dados:() => S.devs || [], criadoPor:true, recarregar:() => carregarDev(),
-    nota:'As linhas com a mesma NF de devolução e o mesmo cliente viram uma devolução só, com os itens dela (sem NF, cada linha vira uma devolução). Devolução já registrada (mesma NF e cliente) fica de fora. Com AVARIA ou GEROU RETRABALHO preenchidos, ela entra como analisada e conta na avaliação da transportadora.',
-    prev:[['NF DE DEVOLUÇÃO', d => d.nf_devolucao], ['TICKET', d => d.ticket], ['CLIENTE', d => d.cliente], ['TRANSPORTADORA', d => d.transportadora], ['ITENS', d => (d.itens || []).length],
-      ['ANÁLISE', d => d.conferida ? (d.avaria ? `avaria em ${d.volumes_avariados ?? '?'} de ${d.volumes ?? '?'} volume(s) · ${d.causador || ''}` : 'sem avaria') : 'aguardando']],
+    nota:'As linhas com a mesma NF de devolução e o mesmo cliente viram uma devolução só, com os itens dela (sem NF, cada linha vira uma devolução). Devolução já cadastrada (mesma NF e cliente) fica de fora. Com AVARIA, VOLUMES ou DATA DE CHEGADA preenchidos, ela entra como conferida e conta na avaliação da transportadora (a importação não abre avarias na Qualidade). Transportadora nova entra no cadastro.',
+    prev:[['NF DE DEVOLUÇÃO', d => d.nf_devolucao], ['CLIENTE', d => d.cliente], ['TRANSPORTADORA', d => d.transportadora], ['ITENS', d => (d.itens || []).length], ['CONFERIDA', d => d.conferida ? (d.avaria ? `Sim · avaria em ${d.volumes_avariados ?? '?'} de ${d.volumes ?? '?'} volume(s)` : 'Sim · sem avaria') : 'Não']],
     cols:[C('cod', 'CÓDIGO', { so:'exp', exp:d => cod('devolucao', d.numero) }),
-      C('data_chegada', 'DATA DE CHEGADA', { tipo:'data', alias:['CHEGADA', 'DATA DA CHEGADA', 'DATA DE RECEBIMENTO', 'RECEBIMENTO', 'DATA'], ex:'02/12/2026' }),
-      C('ticket', 'Nº DO TICKET (ZENDESK)', { alias:['TICKET', 'Nº DO TICKET', 'TICKET (ZENDESK)', 'ZENDESK', 'Nº DA RECLAMAÇÃO', 'RECLAMAÇÃO'], ex:'49109' }),
-      C('cliente', 'CLIENTE', { obr:true, alias:['NOME DO CLIENTE', 'RAZÃO SOCIAL'], ex:'Hospital Santa Clara' }),
       C('nf_devolucao', 'NF DE DEVOLUÇÃO', { alias:['NF DEVOLUÇÃO', 'NOTA DE DEVOLUÇÃO', 'NOTA FISCAL DE DEVOLUÇÃO', 'NF DEV', 'NFD', 'NF'], ex:'102345' }),
+      C('cliente', 'CLIENTE', { obr:true, alias:['NOME DO CLIENTE', 'RAZÃO SOCIAL'], ex:'Hospital Santa Clara' }),
       C('nf_venda', 'NF DE VENDA', { alias:['NF VENDA', 'NF ORIGINAL', 'NF DE ORIGEM', 'NOTA DE VENDA'] }),
-      C('transportadora', 'TRANSPORTADORA', { ex:'Braspress' }),
-      C('volumes', 'VOLUMES', { tipo:'num', int:true, alias:['QTD DE VOLUMES', 'QTD VOLUMES', 'VOLUMES RECEBIDOS'], ex:4 }),
       C('motivo', 'MOTIVO', { lista:() => opcoes('dev.motivo'), livre:true, alias:['MOTIVO DA DEVOLUÇÃO'], ex:'Avaria no transporte' }),
-      C('avaria', 'AVARIA', { tipo:'simnao', alias:['TEVE AVARIA', 'COM AVARIA', 'CAIXA AMASSADA'], ex:'Sim' }),
+      C('_rec', 'RECLAMAÇÃO', { alias:['TICKET', 'Nº DA RECLAMAÇÃO', 'RECLAMAÇÃO (TICKET)'], aj:'Nº do ticket da reclamação (opcional)', exp:d => d.reclamacao_id && recPorId(d.reclamacao_id) ? tk(recPorId(d.reclamacao_id).numero) : '',
+        parse:v => { const t = String(v ?? '').replace(/\D/g, ''); if (!t) return [null, null]; const r = S.recs.find(x => x.numero === Number(t)); return r ? [r.id, null] : [null, `reclamação ${t} não encontrada`]; } }),
+      C('data_chegada', 'DATA DE CHEGADA', { tipo:'data', alias:['CHEGADA', 'DATA DA CHEGADA', 'DATA DE RECEBIMENTO', 'RECEBIMENTO', 'DATA'], ex:'02/12/2026' }),
+      C('transportadora', 'TRANSPORTADORA', { ex:'Braspress' }), C('cte', 'CT-E', { alias:['CTE', 'Nº CT-E', 'Nº DO CT-E', 'CONHECIMENTO'] }),
+      C('volumes', 'VOLUMES', { tipo:'num', int:true, alias:['QTD DE VOLUMES', 'QTD VOLUMES', 'VOLUMES RECEBIDOS'], ex:4 }),
       C('volumes_avariados', 'VOLUMES AVARIADOS', { tipo:'num', int:true, alias:['CAIXAS AVARIADAS', 'VOLUMES COM AVARIA', 'AVARIADOS'], ex:1 }),
+      C('avaria', 'AVARIA', { tipo:'simnao', alias:['TEVE AVARIA', 'COM AVARIA', 'CAIXA AMASSADA'], ex:'Sim' }),
+      C('ressalva', 'RESSALVA NO CT-E', { tipo:'simnao', alias:['RESSALVA', 'RESSALVA NO CANHOTO'], ex:'Sim' }),
       C('causador', 'QUEM CAUSOU', { lista:CAUSADORES, ex:'Transportadora', aj:'Quem causou a avaria (em branco, com avaria = Transportadora)' }),
-      C('gerou_retrabalho', 'GEROU RETRABALHO', { tipo:'simnao', alias:['RETRABALHO'], ex:'Não' }),
-      C('observacao', 'OBSERVAÇÃO', { alias:['OBS', 'OBSERVAÇÕES'] }),
       C('sku', 'SKU', { alias:['CÓDIGO DO PRODUTO', 'COD PRODUTO', 'COD. PRODUTO', 'ITEM'], ex:'10234', expI:(d, i) => i.sku }),
       C('descricao', 'DESCRIÇÃO', { alias:['DESCRIÇÃO DO PRODUTO'], ex:'LUVA PROCEDIMENTO LATEX M C/100', expI:(d, i) => i.descricao }),
       C('lote', 'LOTE', { expI:(d, i) => i.lote }), C('quantidade', 'QUANTIDADE', { tipo:'num', alias:['QTD', 'QTDE', 'QUANTIDADE DEVOLVIDA'], ex:10, expI:(d, i) => i.quantidade }),
-      C('conferido_por', 'ANALISADA POR', { so:'exp' }), C('situacao', 'SITUAÇÃO', { so:'exp', exp:d => statusDev(d) })],
-    antes:d => { if (d.volumes_avariados != null && d.volumes != null && d.volumes_avariados > d.volumes) return 'VOLUMES AVARIADOS maior que VOLUMES'; },
+      C('qtd_avariada', 'QTD AVARIADA', { tipo:'num', alias:['QUANTIDADE AVARIADA'], ex:2, expI:(d, i) => i.qtd_avariada }),
+      C('resolucao', 'RESOLUÇÃO', { lista:() => opcoes('dev.resolucao'), livre:true }), C('data_resolucao', 'DATA DA RESOLUÇÃO', { tipo:'data' }),
+      C('valor', 'VALOR DA NF', { tipo:'num', alias:['VALOR', 'VALOR (R$)', 'VALOR DA NOTA'] }), C('observacao', 'OBSERVAÇÃO', { alias:['OBS'] }),
+      C('situacao', 'SITUAÇÃO', { so:'exp', exp:d => statusDev(d) })],
+    antes:d => { if (d.volumes_avariados != null && d.volumes != null && d.volumes_avariados > d.volumes) return 'VOLUMES AVARIADOS maior que VOLUMES';
+      if (d.qtd_avariada != null && d.quantidade != null && d.qtd_avariada > d.quantidade) return 'QTD AVARIADA maior que a QUANTIDADE'; },
     btnItem:'devolução(ões)', agrupar:agruparDevsImp, preparar:async R => { for (const x of R.novos) if (x.d.transportadora) x.d.transportadora = await garantirTransp(x.d.transportadora); } },
   transp:{ titulo:'Transportadoras', item:'transportadora', arq:'Transportadoras', tab:'sgq_transportadoras', perm:'forn.transp', alvo:'transportadora', dados:() => S.transps || [], criadoPor:true, recarregar:() => carregarDev(),
     chave:d => norm(d.nome), chaveTxt:'mesmo nome', chaveCols:['nome'], existente:d => (S.transps || []).find(x => norm(x.nome) === norm(d.nome)),
@@ -7699,13 +7702,14 @@ const AJUDA_TELA = {
   nova:`- No alto, escolha o tipo: **📮 Reclamação** ou **🩺 Tecnovigilância**. Na tecnovigilância aparecem os campos da matriz LM.SQ.009 (não obrigatórios; dá para completar depois).
 - Preencha cliente/revenda, produto (o código puxa descrição, fabricante e marca do cadastro), lote, quantidade, motivo e a queixa.
 - **Cadastrar reclamação** gera o Nº do ticket na sequência; **Limpar** recomeça.`,
-  devolucoes:`- Registro de monitoramento das devoluções de clientes que chegam ao CD. O controle com o cliente (crédito, troca) segue no Zendesk. Situações: **Aguardando análise › Analisada**.
-- **➕ Nova devolução** (recebimento): data de chegada, nº do ticket do Zendesk, cliente, NF de devolução e de venda, transportadora, volumes recebidos e, se quiser, os itens (SKU, lote, quantidade). **Salvar** deixa aguardando a análise da Qualidade. Na reclamação também há **📦 Registrar devolução** (já vem com o ticket).
-- **🔎 Analisar** (Qualidade): motivo da devolução, se teve avaria (volumes avariados e **quem causou**: transportadora, cliente, fornecedor ou CD), se **gerou retrabalho** e a observação. **✓ Concluir análise** fecha a devolução. Não abre avaria nem resolução por aqui.
-- **📊 Painel**: devoluções por mês e motivo, avarias a cada 100 volumes por transportadora (com a meta), quem causou as avarias, quantas geraram retrabalho e por cliente.
-- **⬆ Importar** aceita a sua planilha com uma linha por item (as linhas com a mesma NF de devolução e cliente viram uma devolução; com AVARIA ou GEROU RETRABALHO preenchidos, entra analisada); **Exportar Excel** sai no mesmo formato.`,
+  devolucoes:`- Devoluções de clientes que chegam ao CD. Fluxo: **Cadastro › Conferência no CD › Qualidade › Resolução** (o andamento aparece na ficha).
+- **➕ Nova devolução**: cliente, NF de devolução e de venda, motivo, reclamação (nº do ticket, opcional), transportadora, CT-e, volumes e os itens (SKU, lote, quantidade). Na reclamação também há **📦 Registrar devolução**.
+- **📦 Conferência do CD**: data de chegada, transportadora, CT-e, volumes recebidos e se chegou caixa avariada. Com avaria: volumes avariados, **ressalva no CT-e** (sem ela fica difícil cobrar da transportadora), **quem causou** (padrão Transportadora), gravidade e a quantidade avariada de cada item. Cada item avariado abre uma **avaria** na Qualidade, ligada à devolução, que segue o caminho de sempre (tratativa, destinação, retrabalho, descarte).
+- **💰 Resolução**: crédito ao cliente, troca, reposição, sem crédito... A devolução fica **Encerrada** quando tem resolução e as avarias dela estão finalizadas.
+- **📊 Painel**: devoluções por mês e motivo, avarias a cada 100 volumes por transportadora (com a meta), sem ressalva, por cliente e quem causou.
+- **⬆ Importar** aceita a sua planilha com uma linha por item (as linhas com a mesma NF de devolução e cliente viram uma devolução); **Exportar Excel** sai no mesmo formato.`,
   transp:`- Cadastro e avaliação das transportadoras. Elas entram no cadastro sozinhas quando são informadas numa devolução ou avaria; **➕ Nova transportadora** cadastra à mão e **⬆ Importar** sobe uma lista.
-- Escolha **Ano** e **Período**. Para cada transportadora: devoluções analisadas, volumes, volumes avariados, **avarias a cada 100 volumes** (contra a **meta**), avarias sem ressalva no CT-e, avarias/RNC em que ela causou, horas de retrabalho e custo (retrabalho + material descartado).
+- Escolha **Ano** e **Período**. Para cada transportadora: devoluções conferidas, volumes, volumes avariados, **avarias a cada 100 volumes** (contra a **meta**), avarias sem ressalva no CT-e, avarias/RNC em que ela causou, horas de retrabalho e custo (retrabalho + material descartado).
 - **Dentro da meta** / **Fora da meta**: a meta vale para todas (**✎ Meta**, para quem edita as avaliações de fornecedores).
 - O que a transportadora causou não entra na avaliação do fornecedor.`,
   tecno:`- Matriz de controle de notificação (LM.SQ.009) com as reclamações de tecnovigilância.
@@ -8096,20 +8100,21 @@ function pIA() {
 }
 function perguntarIA() { const q = $('iaQ').value; if (!q.trim() || S.iaOcupado) return; $('iaQ').value = ''; alturaCampo($('iaQ')); enviarPerguntaIA(q); }
 /* =====================================================================
-   PÓS-VENDA · DEVOLUÇÕES DE CLIENTES   e   FORNECEDORES · TRANSPORTADORAS   (3.4; devolução simplificada na 3.30)
-   Devolução (3.30): registro de monitoramento. O controle da devolução com o cliente (ticket, crédito, troca)
-   fica no Zendesk; aqui fica o que a Qualidade analisa no CD. O recebimento segrega a devolução e a Qualidade
-   registra o motivo, se teve avaria, quem causou (transportadora ou cliente), se gerou retrabalho e a observação.
-   Duas situações: Aguardando análise › Analisada (coluna conferida). Não abre avaria nem resolução por aqui.
-   - "Quem causou" decide quem é avaliado: o que a transportadora causou entra na avaliação de transportadoras
-     (avarias a cada 100 volumes recebidos nas devoluções analisadas, com meta).
-   - Ticket do Zendesk e "Gerou retrabalho" precisam da seção 32 do supabase_sgq.sql (sem ela, grava o resto).
+   PÓS-VENDA · DEVOLUÇÕES DE CLIENTES   e   FORNECEDORES · TRANSPORTADORAS   (versão 3.4)
+   Fluxo da devolução: Cadastro › Conferência no CD › Qualidade › Resolução.
+   - A conferência do CD registra chegada, transportadora, CT-e, volumes, caixas avariadas e a
+     ressalva no CT-e. Com avaria, abre uma avaria por item avariado (origem "Devolução de cliente"),
+     ligada à devolução, com Quem causou (padrão: Transportadora) e a transportadora.
+   - A avaria segue o caminho de sempre (tratativa › destinação › retrabalho/descarte), e o
+     retrabalho fica todo no módulo Retrabalho, mostrando a origem e quem causou.
+   - "Quem causou" decide quem é avaliado: só o que o fornecedor causou entra na avaliação de
+     fornecedores; o que a transportadora causou entra na avaliação de transportadoras
+     (avarias a cada 100 volumes recebidos nas devoluções conferidas, com meta).
    ===================================================================== */
-Object.assign(S, { devs:[], transps:[], devErro:null, sql34:false, sql330:true,
+Object.assign(S, { devs:[], transps:[], devErro:null, sql34:false,
   devf:{ vista:'lista', filtro:'abertas', busca:'', ano:'', transp:'', motivo:'' },
   devp:{ ano:String(new Date().getFullYear()), mes:'', transp:'' },
   trf:{ ano:String(new Date().getFullYear()), per:'Anual', busca:'', inativas:false } });
-const AVISO_SQL330 = 'O ticket do Zendesk e o “Gerou retrabalho” precisam da seção 32 do supabase_sgq.sql (versão 3.30). O resto da devolução foi gravado.';
 const AVISO_SQL34 = 'Devoluções de clientes, transportadoras e “Quem causou” precisam do banco da versão 3.4: rode o supabase_sgq.sql novo no Supabase (SQL Editor). Nada é apagado.';
 
 /* ---------- carga (chamada junto com carregarSGQ; nunca trava o sistema) ---------- */
@@ -8118,7 +8123,6 @@ async function carregarDev(silencioso = false) {
     const [d, t] = await Promise.all([buscarTodos('sgq_devolucoes', 'id', false), buscarTodos('sgq_transportadoras', 'nome')]);
     if (!S.sql34) { const { error } = await sb.from('sgq_registros').select('id, causador, transportadora, devolucao_id').range(0, 0); if (error) throw error; }
     S.devs = d; S.transps = t; S.sql34 = true; S.devErro = null;
-    const { error:e330 } = await sb.from('sgq_devolucoes').select('id, ticket, gerou_retrabalho').range(0, 0); S.sql330 = !e330;   // seção 32 (3.30)
   } catch (e) {
     if (/does not exist|Could not find the|schema cache/i.test(e?.message || String(e))) { S.sql34 = false; S.devs = []; S.transps = []; S.devErro = AVISO_SQL34; }
     else if (!silencioso) S.devErro = erroMsg(e);
@@ -8152,11 +8156,23 @@ const avariaDev = d => d.avaria === true || Number(d.volumes_avariados || 0) > 0
 const volAvDev = d => d.avaria === true ? Math.max(1, Number(d.volumes_avariados || 0)) : Number(d.volumes_avariados || 0);   // com avaria e sem o número, conta 1
 const dataDev = d => d.data_chegada || String(d.criado_em || '').slice(0, 10);
 function metaTransp() { const m = S.fParam?.meta_transp; return m == null || m === '' || isNaN(Number(m)) ? 2 : Number(m); }
-function statusDev(d) { return d.conferida ? 'Analisada' : 'Aguardando análise'; }   // analisada = a Qualidade concluiu a análise
-const COR_DEV = { 'Aguardando análise':'t-rec', 'Analisada':'t-ok' };
+function statusDev(d) {   // a primeira etapa que falta
+  if (!d.conferida) return 'Aguardando conferência';
+  if (regsDaDev(d).some(r => !regFinal(r))) return 'Em análise na Qualidade';
+  if (!d.resolucao) return 'Aguardando resolução';
+  return 'Encerrada';
+}
+const COR_DEV = { 'Aguardando conferência':'t-rec', 'Em análise na Qualidade':'t-tr', 'Aguardando resolução':'t-pos', 'Encerrada':'t-ok' };
 const tagDev = s => `<span class="tag ${COR_DEV[s] || 't-pend'}">${esc(s)}</span>`;
-const retDev = d => d.gerou_retrabalho === true;
-const avTxt = d => !d.conferida ? '' : avariaDev(d) ? `Sim · ${fmtN(volAvDev(d))} volume(s)${d.causador ? ' · ' + d.causador : ''}` : 'Não';
+function stepperDev(d) {
+  const regs = regsDaDev(d), qual = !!d.conferida && !regs.some(r => !regFinal(r));
+  const E = [['Cadastro', true, fmtData(String(d.criado_em || '').slice(0, 10))],
+    ['Conferência no CD', !!d.conferida, d.conferida ? `${fmtData(d.data_chegada)} · ${avariaDev(d) ? 'com avaria' : 'sem avaria'}` : ''],
+    ['Qualidade', qual, !d.conferida ? '' : regs.length ? `${regs.filter(regFinal).length} de ${regs.length} avaria(s) finalizada(s)` : 'não se aplica'],
+    ['Resolução', !!d.resolucao, d.resolucao ? `${d.resolucao}${d.data_resolucao ? ' · ' + fmtData(d.data_resolucao) : ''}` : '']];
+  const at = E.findIndex(e => !e[1]);
+  return `<div class="stp-wrap"><div class="stp" style="min-width:420px">${E.map(([n, ok, sub], i) => `<div class="stp-i ${ok ? 'feito' : i === at ? 'atual' : ''}"><span class="stp-b">${ok ? '✓' : i + 1}</span><b>${n}</b><small>${esc(sub)}</small></div>`).join('')}</div></div>`;
+}
 async function garantirTransp(nome) {   // a transportadora informada entra no cadastro (se ainda não estiver); devolve o nome na grafia do cadastro
   const n = String(nome || '').trim(); if (!n) return null;
   const ja = transpPorNome(n); if (ja) return ja.nome;
@@ -8171,9 +8187,11 @@ async function garantirTransp(nome) {   // a transportadora informada entra no c
    ===================================================================== */
 function devsFiltradas() {
   const f = S.devf, b = norm(f.busca);
-  return (S.devs || []).filter(d => (f.filtro === 'abertas' ? !d.conferida : f.filtro === 'analisadas' ? d.conferida : f.filtro === 'avaria' ? d.conferida && avariaDev(d) : f.filtro === 'retrabalho' ? retDev(d) : true)
+  return (S.devs || []).filter(d => { const st = statusDev(d);
+    return (f.filtro === 'abertas' ? st !== 'Encerrada' : f.filtro === 'conferir' ? st === 'Aguardando conferência' : f.filtro === 'qualidade' ? st === 'Em análise na Qualidade'
+        : f.filtro === 'resolver' ? st === 'Aguardando resolução' : f.filtro === 'avaria' ? d.conferida && avariaDev(d) : f.filtro === 'encerradas' ? st === 'Encerrada' : true)
       && (!f.ano || dataDev(d).startsWith(f.ano)) && (!f.transp || norm(d.transportadora) === norm(f.transp)) && (!f.motivo || d.motivo === f.motivo)
-      && (!b || norm(`${cod('devolucao', d.numero)} ${d.ticket || ''} ${d.cliente} ${d.nf_devolucao} ${d.nf_venda} ${d.motivo} ${d.transportadora} ${d.causador || ''} ${d.observacao} ${(d.itens || []).map(i => `${i.sku} ${i.descricao} ${i.lote}`).join(' ')} ${cxTxt(d)}`).includes(b)));
+      && (!b || norm(`${cod('devolucao', d.numero)} ${d.cliente} ${d.nf_devolucao} ${d.nf_venda} ${d.motivo} ${d.transportadora} ${d.cte} ${d.observacao} ${d.resolucao} ${(d.itens || []).map(i => `${i.sku} ${i.descricao} ${i.lote}`).join(' ')} ${cxTxt(d)}`).includes(b)); });
 }
 function pDevolucoes() {
   const f = S.devf; f.vista ||= 'lista';
@@ -8185,33 +8203,34 @@ function pDevolucoes() {
 function listaDevs() {
   const f = S.devf, ed = pode('pv.devol', 'editar'), ano = String(new Date().getFullYear()), lst = devsFiltradas(), todas = S.devs;
   ioGuardar('devolucoes', lst);
-  const an = todas.filter(d => d.conferida && dataDev(d).startsWith(ano)), comAv = an.filter(avariaDev), rt = an.filter(retDev), vol = somaQ(an, 'volumes'), va = an.reduce((s, d) => s + volAvDev(d), 0);
-  const ag = todas.filter(d => !d.conferida).length, meta = metaTransp(), taxa = vol ? va * 100 / vol : null;
-  const F = [['abertas', 'Aguardando análise'], ['analisadas', 'Analisadas'], ['avaria', 'Com avaria'], ['retrabalho', 'Geraram retrabalho'], ['todas', 'Todas']];
+  const conf = todas.filter(d => d.conferida && dataDev(d).startsWith(ano)), comAv = conf.filter(avariaDev), vol = somaQ(conf, 'volumes'), va = conf.reduce((s, d) => s + volAvDev(d), 0);
+  const nSt = s => todas.filter(d => statusDev(d) === s).length, meta = metaTransp(), taxa = vol ? va * 100 / vol : null;
+  const F = [['abertas', 'Em aberto'], ['conferir', 'Aguardando conferência'], ['qualidade', 'Em análise na Qualidade'], ['resolver', 'Aguardando resolução'], ['avaria', 'Com avaria'], ['encerradas', 'Encerradas'], ['todas', 'Todas']];
   const anosL = [...new Set([ano, ...todas.map(d => dataDev(d).slice(0, 4))])].filter(a => /^\d{4}$/.test(a)).sort().reverse();
   const motivosL = [...new Set([...opcoes('dev.motivo'), ...todas.map(d => d.motivo).filter(Boolean)])];
   const kpi = (filtro, cls, rot, val, det) => `<div class="kpi ${cls} clic-k" onclick="S.devf.filtro='${filtro}';pDevolucoes()"><div class="rot">${rot}</div><div class="val">${val}</div><div class="det">${det}</div></div>`;
   $('dvCorpo').innerHTML = `<div class="grid g-kpi">
-      ${kpi('abertas', ag ? 'warn' : 'ok', 'Aguardando análise', ag, 'segregadas no CD para a Qualidade')}
-      ${kpi('analisadas', 'pos', `Analisadas em ${ano}`, an.length, `${fmtN(todas.filter(d => dataDev(d).startsWith(ano)).length)} devolução(ões) no ano`)}
-      ${kpi('avaria', comAv.length ? 'err' : 'ok', `Com avaria em ${ano}`, comAv.length, `${an.length ? fmtPct(comAv.length / an.length) : '—'} das analisadas`)}
-      ${kpi('retrabalho', rt.length ? 'warn' : 'ok', `Geraram retrabalho em ${ano}`, rt.length, `${an.length ? fmtPct(rt.length / an.length) : '—'} das analisadas`)}
+      ${kpi('conferir', 'warn', 'Aguardando conferência', nSt('Aguardando conferência'), 'chegaram ou vão chegar ao CD')}
+      ${kpi('qualidade', 'pos', 'Na Qualidade', nSt('Em análise na Qualidade'), 'avaria em tratamento')}
+      ${kpi('resolver', '', 'Aguardando resolução', nSt('Aguardando resolução'), 'crédito, troca ou reposição')}
+      ${kpi('avaria', 'err', `Com avaria em ${ano}`, comAv.length, `${conf.length ? fmtPct(comAv.length / conf.length) : '—'} das ${conf.length} conferida(s)`)}
       <div class="kpi ${taxa == null ? '' : taxa > meta ? 'err' : 'ok'}"><div class="rot">Avarias a cada 100 volumes</div><div class="val">${taxa == null ? '—' : fmt1(taxa)}</div><div class="det">${fmtN(va)} de ${fmtN(vol)} volume(s) em ${ano} · meta ${fmt1(meta)}</div></div></div>
     <div class="hist-card"><div class="hist-tit">📦 Devoluções de clientes</div><div class="chips" id="dvF">${F.map(([k, n]) => `<button class="chip ${f.filtro === k ? 'ativo' : ''}" data-f="${k}">${n}</button>`).join('')}</div>
       <div class="hist-barra"><select id="dvAno" title="Ano da chegada"><option value="">Todos os anos</option>${anosL.map(a => `<option ${a === f.ano ? 'selected' : ''}>${a}</option>`).join('')}</select>
         <select id="dvTrF" title="Transportadora"><option value="">Todas as transportadoras</option>${nomesTransp().map(t => `<option ${norm(t) === norm(f.transp) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
         <select id="dvMotF" title="Motivo"><option value="">Todos os motivos</option>${motivosL.map(m => `<option ${m === f.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
-        <input id="dvB" placeholder="Buscar ticket, cliente, NF, SKU, lote..." value="${esc(f.busca)}"><button class="btn-exp" id="dvExp">Exportar Excel</button>${ioBtns('devolucoes')}
+        <input id="dvB" placeholder="Buscar cliente, NF, CT-e, SKU, lote..." value="${esc(f.busca)}"><button class="btn-exp" id="dvExp">Exportar Excel</button>${ioBtns('devolucoes')}
         ${ed ? '<button class="btn" onclick="editarDev()">➕ Nova devolução</button>' : ''}</div>
-      ${!lst.length ? `<div class="vazio">${todas.length ? 'Nenhuma devolução com esses filtros.' : 'Nenhuma devolução registrada ainda. Use ➕ Nova devolução quando uma devolução chegar ao CD, ou ⬆ Importar para trazer a sua planilha.'}</div>`
-      : `<div style="overflow:auto"><table class="ped-tab2 lst-tab"><thead><tr><th>Nº</th><th>Chegada</th><th>Ticket</th><th>Cliente</th><th>NF devolução</th><th>Motivo</th><th>Transportadora</th><th>Avaria</th><th>Retrabalho</th><th>Situação</th></tr></thead><tbody>
-      ${lst.map(d => { const st = statusDev(d), dias = !d.conferida ? diasEntre(dataDev(d), hojeISO()) : null;
-        return `<tr class="clic" onclick="abrirDev(${d.id})"><td class="num-tk">${cod('devolucao', d.numero)}</td><td style="white-space:nowrap">${fmtData(dataDev(d))}</td><td>${esc(d.ticket || '')}</td>
-        <td><div class="ped-cli" style="max-width:230px">${esc(d.cliente)}</div></td><td>${esc(d.nf_devolucao || '')}</td><td style="min-width:130px">${esc(d.motivo || '')}</td>
-        <td>${esc(d.transportadora || '')}${d.volumes != null ? `<small>${fmtN(d.volumes)} volume(s)</small>` : ''}</td>
-        <td>${!d.conferida ? '' : avariaDev(d) ? `<span class="tag t-neg">${fmtN(volAvDev(d))} vol.</span>${d.causador ? `<small>${esc(d.causador)}</small>` : ''}` : '<span class="tag t-ok">Não</span>'}</td>
-        <td>${d.gerou_retrabalho === true ? '<span class="tag t-pos">Sim</span>' : d.gerou_retrabalho === false ? 'Não' : ''}</td>
-        <td style="white-space:nowrap">${tagDev(st)}${dias != null && dias > 0 ? `<small>há ${dias} dia(s)</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`}</div>`;
+      ${!lst.length ? `<div class="vazio">${todas.length ? 'Nenhuma devolução com esses filtros.' : 'Nenhuma devolução cadastrada ainda. Use ➕ Nova devolução quando o cliente devolver, ou ⬆ Importar para trazer a sua planilha.'}</div>`
+      : `<div style="overflow:auto"><table class="ped-tab2 lst-tab"><thead><tr><th>Nº</th><th>Chegada</th><th>Cliente</th><th>NF devolução</th><th>Motivo</th><th>Transportadora</th><th class="n">Volumes</th><th>Avaria</th><th>Itens</th><th>Situação</th><th class="n">Dias</th></tr></thead><tbody>
+      ${lst.map(d => { const st = statusDev(d), its = d.itens || [], dias = st === 'Encerrada' ? diasEntre(dataDev(d), d.data_resolucao || dataDev(d)) : diasEntre(dataDev(d), hojeISO()), rec = d.reclamacao_id ? recPorId(d.reclamacao_id) : null;
+        return `<tr class="clic" onclick="abrirDev(${d.id})"><td class="num-tk">${cod('devolucao', d.numero)}</td><td style="white-space:nowrap">${d.data_chegada ? fmtData(d.data_chegada) : '<span class="peq">a chegar</span>'}</td>
+        <td><div class="ped-cli" style="max-width:230px">${esc(d.cliente)}</div>${rec ? `<small>reclamação ${tk(rec.numero)}</small>` : ''}</td>
+        <td>${esc(d.nf_devolucao || '')}${d.nf_venda ? `<small>venda ${esc(d.nf_venda)}</small>` : ''}</td><td style="min-width:130px">${esc(d.motivo || '')}</td>
+        <td>${esc(d.transportadora || '')}${d.cte ? `<small>CT-e ${esc(d.cte)}</small>` : ''}</td><td class="n">${d.volumes != null ? fmtN(d.volumes) : ''}</td>
+        <td>${!d.conferida ? '' : avariaDev(d) ? `<span class="tag t-neg">${fmtN(volAvDev(d))} vol.</span>${d.ressalva === true ? '<small>com ressalva</small>' : d.ressalva === false ? '<small>sem ressalva</small>' : ''}` : '<span class="tag t-ok">Não</span>'}</td>
+        <td style="max-width:220px">${its.length ? `${its.length} item(ns)<small>${esc(its.slice(0, 2).map(i => i.sku || i.descricao).join(', '))}${its.length > 2 ? '…' : ''}</small>` : ''}</td>
+        <td style="white-space:nowrap">${tagDev(st)}${d.resolucao ? `<small>${esc(d.resolucao)}</small>` : ''}</td><td class="n">${dias ?? ''}</td></tr>`; }).join('')}</tbody></table></div>`}</div>`;
   $('dvF').querySelectorAll('button').forEach(bt => bt.onclick = () => { S.devf.filtro = bt.dataset.f; pDevolucoes(); });
   $('dvAno').onchange = () => { S.devf.ano = $('dvAno').value; pDevolucoes(); };
   $('dvTrF').onchange = () => { S.devf.transp = $('dvTrF').value; pDevolucoes(); };
@@ -8219,10 +8238,10 @@ function listaDevs() {
   $('dvB').onchange = () => { S.devf.busca = $('dvB').value; pDevolucoes(); };
   $('dvExp').onclick = () => exportarDevs(lst);
 }
-function porTranspDevs(conf) {   // devoluções analisadas agrupadas pela transportadora
+function porTranspDevs(conf) {   // devoluções conferidas agrupadas pela transportadora
   const m = new Map();
   conf.forEach(d => { const nome = d.transportadora ? (transpPorNome(d.transportadora)?.nome || d.transportadora) : '(não informada)', k = norm(nome);
-    const g = m.get(k) || { nome, n:0, vol:0, va:0, av:0, sr:0, rt:0 }; g.n++; g.vol += Number(d.volumes || 0); g.va += volAvDev(d); if (retDev(d)) g.rt++; if (avariaDev(d)) { g.av++; if (d.ressalva === false) g.sr++; } m.set(k, g); });
+    const g = m.get(k) || { nome, n:0, vol:0, va:0, av:0, sr:0 }; g.n++; g.vol += Number(d.volumes || 0); g.va += volAvDev(d); if (avariaDev(d)) { g.av++; if (d.ressalva !== true) g.sr++; } m.set(k, g); });
   return [...m.values()].map(g => ({ ...g, taxa:g.vol ? g.va * 100 / g.vol : null })).sort((a, b) => (b.taxa ?? -1) - (a.taxa ?? -1) || b.va - a.va || a.nome.localeCompare(b.nome));
 }
 const sitTaxa = (taxa, meta) => taxa == null ? 'Sem volumes' : taxa > meta ? 'Fora da meta' : 'Dentro da meta';
@@ -8231,37 +8250,36 @@ function painelDevs() {
   const p = S.devp, todas = S.devs, meta = metaTransp();
   const anosL = [...new Set([String(new Date().getFullYear()), ...todas.map(d => dataDev(d).slice(0, 4))])].filter(a => /^\d{4}$/.test(a)).sort().reverse();
   const base = todas.filter(d => noPeriodo(dataDev(d), p.ano, p.mes) && (!p.transp || norm(d.transportadora) === norm(p.transp)));
-  const an = base.filter(d => d.conferida), av = an.filter(avariaDev), vol = somaQ(an, 'volumes'), va = an.reduce((s, d) => s + volAvDev(d), 0), taxa = vol ? va * 100 / vol : null;
-  const rt = an.filter(retDev), porT = porTranspDevs(an), cau = c => av.filter(d => d.causador === c).length;
+  const conf = base.filter(d => d.conferida), av = conf.filter(avariaDev), vol = somaQ(conf, 'volumes'), va = conf.reduce((s, d) => s + volAvDev(d), 0), taxa = vol ? va * 100 / vol : null;
+  const semRess = av.filter(d => d.ressalva !== true), valor = base.reduce((s, d) => s + Number(d.valor || 0), 0), porT = porTranspDevs(conf);
   const cols = p.ano ? MESES_C.map((m, i) => [m, base.filter(d => Number(dataDev(d).slice(5, 7)) === i + 1).length]) : anosL.slice().reverse().map(a => [a, base.filter(d => dataDev(d).startsWith(a)).length]);
   const per = p.mes ? `${MESES_N[p.mes - 1]} de ${p.ano}` : p.ano || 'todos os anos';
   $('dvCorpo').innerHTML = `<div class="filtros"><div class="campo"><label>Ano</label><select id="dpvA">${anosL.map(a => `<option ${a === p.ano ? 'selected' : ''}>${a}</option>`).join('')}<option value="" ${!p.ano ? 'selected' : ''}>Todos</option></select></div>
       <div class="campo"><label>Mês</label><select id="dpvM"><option value="">Ano todo</option>${MESES_N.map((m, i) => `<option value="${i + 1}" ${String(i + 1) === String(p.mes) ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="campo" style="min-width:200px"><label>Transportadora</label><select id="dpvT"><option value="">Todas</option>${nomesTransp().map(t => `<option ${norm(t) === norm(p.transp) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
       <button class="btn-exp" id="dpvX" style="margin-left:auto">Exportar painel (Excel)</button></div>
-    <div class="peq" style="margin:-4px 0 10px">Período pela <b>data de chegada ao CD</b>: <b>${esc(per)}</b> · ${base.length} devolução(ões)</div>
-    <div class="grid g-kpi">${kpiD(null, 'Devoluções', fmtN(base.length), `${an.length} analisada(s) · ${base.length - an.length} aguardando análise`)}
-      ${kpiD(null, 'Com avaria', fmtN(av.length), `${an.length ? fmtPct(av.length / an.length) : '—'} das analisadas`, av.length ? 'warn' : 'ok')}
-      ${kpiD(null, 'Avarias a cada 100 volumes', taxa == null ? '—' : fmt1(taxa), `${fmtN(va)} de ${fmtN(vol)} volume(s) · meta ${fmt1(meta)}`, taxa == null ? '' : taxa > meta ? 'err' : 'ok')}
-      ${kpiD(null, 'Causadas pela transportadora', fmtN(cau('Transportadora')), 'devoluções com avaria', cau('Transportadora') ? 'err' : 'ok')}
-      ${kpiD(null, 'Causadas pelo cliente', fmtN(cau('Cliente')), 'devoluções com avaria')}
-      ${kpiD(null, 'Geraram retrabalho', fmtN(rt.length), `${an.length ? fmtPct(rt.length / an.length) : '—'} das analisadas`, rt.length ? 'warn' : 'ok')}</div>
+    <div class="peq" style="margin:-4px 0 10px">Período pela <b>data de chegada ao CD</b> (sem ela, a data do cadastro): <b>${esc(per)}</b> · ${base.length} devolução(ões)</div>
+    <div class="grid g-kpi">${kpiD(null, 'Devoluções', fmtN(base.length), `${conf.length} conferida(s) · ${base.length - conf.length} a conferir`)}
+      ${kpiD(null, 'Volumes recebidos', fmtN(vol), `nas ${conf.length} devolução(ões) conferida(s)`)}
+      ${kpiD(null, 'Avarias a cada 100 volumes', taxa == null ? '—' : fmt1(taxa), `${fmtN(va)} volume(s) avariado(s) · meta ${fmt1(meta)}`, taxa == null ? '' : taxa > meta ? 'err' : 'ok')}
+      ${kpiD(null, 'Devoluções com avaria', fmtN(av.length), `${conf.length ? fmtPct(av.length / conf.length) : '—'} das conferidas`, av.length ? 'warn' : 'ok')}
+      ${kpiD(null, 'Avaria sem ressalva no CT-e', fmtN(semRess.length), 'sem ressalva, a cobrança da transportadora fica difícil', semRess.length ? 'err' : 'ok')}
+      ${kpiD(null, 'Valor das NFs', brl0(valor), 'informado nas devoluções')}</div>
     ${!base.length ? '<div class="card"><div class="vazio" style="padding:30px">Nenhuma devolução no período com esses filtros.</div></div>' : `
     <div class="grid g2"><div class="card chart-card col-ch"><div class="chart-tit">Devoluções por ${p.ano ? 'mês' : 'ano'} · ${esc(p.ano || 'todos os anos')}</div>${colunasSVG(cols.map(c => c[1]), cols.map(c => c[0]), fmtN, ' devolução(ões)', p.ano && p.mes ? Number(p.mes) - 1 : -1)}</div>
-      <div class="card"><h3>🏷️ Por motivo</h3>${hbarHTML(contar(base, d => d.motivo || '(sem motivo)'), 10, 'Nenhuma devolução no período.')}</div></div>
-    <div class="card"><h3>🚚 Avarias por transportadora · meta de ${fmt1(meta)} a cada 100 volumes</h3>${!porT.length ? '<div class="vazio" style="padding:14px">Nenhuma devolução analisada no período.</div>' : `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>Transportadora</th><th class="n">Devoluções</th><th class="n">Volumes</th><th class="n">Avariados</th><th class="n">A cada 100 volumes</th><th class="n">Com avaria</th><th class="n">Geraram retrabalho</th><th>Situação</th></tr></thead><tbody>
+      <div class="card"><h3>🏷️ Por motivo</h3>${hbarHTML(contar(base, d => d.motivo), 10, 'Nenhuma devolução no período.')}</div></div>
+    <div class="card"><h3>🚚 Avarias por transportadora · meta de ${fmt1(meta)} a cada 100 volumes</h3>${!porT.length ? '<div class="vazio" style="padding:14px">Nenhuma devolução conferida no período.</div>' : `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>Transportadora</th><th class="n">Devoluções</th><th class="n">Volumes</th><th class="n">Avariados</th><th class="n">A cada 100 volumes</th><th class="n">Com avaria</th><th class="n">Sem ressalva</th><th>Situação</th></tr></thead><tbody>
       ${porT.map(g => { const t = transpPorNome(g.nome), ab = t && pode('forn.transp') ? `verTransp(${t.id})` : '';
-        return `<tr class="${ab ? 'clic' : ''}" ${ab ? `onclick="${ab}"` : ''}><td><b>${esc(g.nome)}</b></td><td class="n">${fmtN(g.n)}</td><td class="n">${fmtN(g.vol)}</td><td class="n">${fmtN(g.va)}</td><td class="n"><b>${g.taxa == null ? '—' : fmt1(g.taxa)}</b></td><td class="n">${fmtN(g.av)}</td><td class="n">${fmtN(g.rt)}</td><td>${tagSitTransp(sitTaxa(g.taxa, meta))}</td></tr>`; }).join('')}</tbody></table></div>`}</div>
-    <div class="grid g2"><div class="card"><h3>🎯 Quem causou as avarias</h3>${hbarHTML(contar(av, d => d.causador || '(não informado)'), 10, 'Nenhuma devolução com avaria no período.')}</div>
-      <div class="card"><h3>👥 Por cliente</h3>${hbarHTML(contar(base, d => d.cliente), 10, 'Nenhuma devolução no período.')}</div></div>`}`;
+        return `<tr class="${ab ? 'clic' : ''}" ${ab ? `onclick="${ab}"` : ''}><td><b>${esc(g.nome)}</b></td><td class="n">${fmtN(g.n)}</td><td class="n">${fmtN(g.vol)}</td><td class="n">${fmtN(g.va)}</td><td class="n"><b>${g.taxa == null ? '—' : fmt1(g.taxa)}</b></td><td class="n">${fmtN(g.av)}</td><td class="n">${g.sr ? `<b style="color:var(--err)">${fmtN(g.sr)}</b>` : '0'}</td><td>${tagSitTransp(sitTaxa(g.taxa, meta))}</td></tr>`; }).join('')}</tbody></table></div>`}</div>
+    <div class="grid g2"><div class="card"><h3>👥 Por cliente</h3>${hbarHTML(contar(base, d => d.cliente), 10, 'Nenhuma devolução no período.')}</div>
+      <div class="card"><h3>🎯 Quem causou as avarias</h3>${hbarHTML(contar(av, d => d.causador || '(não informado)'), 10, 'Nenhuma devolução com avaria no período.')}</div></div>`}`;
   $('dpvA').onchange = () => { p.ano = $('dpvA').value; if (!p.ano) p.mes = ''; pDevolucoes(); };
   $('dpvM').onchange = () => { p.mes = $('dpvM').value; pDevolucoes(); };
   $('dpvT').onchange = () => { p.transp = $('dpvT').value; pDevolucoes(); };
   $('dpvX').onclick = () => { if (!base.length) return toast('Nada para exportar.', 'erro'); const wb = XLSX.utils.book_new();
-    folha(wb, 'Por transportadora', ['TRANSPORTADORA', 'DEVOLUÇÕES', 'VOLUMES', 'VOLUMES AVARIADOS', 'AVARIAS A CADA 100 VOLUMES', 'COM AVARIA', 'GERARAM RETRABALHO', 'META', 'SITUAÇÃO'],
-      porT.map(g => [g.nome, g.n, g.vol, g.va, g.taxa == null ? '' : Math.round(g.taxa * 10) / 10, g.av, g.rt, meta, sitTaxa(g.taxa, meta)]), [28, 12, 11, 12, 16, 12, 14, 8, 16]);
-    folha(wb, 'Por motivo', ['MOTIVO', 'DEVOLUÇÕES'], contar(base, d => d.motivo || '(sem motivo)'), [34, 12]);
-    folha(wb, 'Quem causou', ['QUEM CAUSOU', 'DEVOLUÇÕES COM AVARIA'], contar(av, d => d.causador || '(não informado)'), [24, 14]);
+    folha(wb, 'Por transportadora', ['TRANSPORTADORA', 'DEVOLUÇÕES', 'VOLUMES', 'VOLUMES AVARIADOS', 'AVARIAS A CADA 100 VOLUMES', 'COM AVARIA', 'SEM RESSALVA NO CT-E', 'META', 'SITUAÇÃO'],
+      porT.map(g => [g.nome, g.n, g.vol, g.va, g.taxa == null ? '' : Math.round(g.taxa * 10) / 10, g.av, g.sr, meta, sitTaxa(g.taxa, meta)]), [28, 12, 11, 12, 16, 12, 14, 8, 16]);
+    folha(wb, 'Por motivo', ['MOTIVO', 'DEVOLUÇÕES'], contar(base, d => d.motivo), [34, 12]);
     folhaDevs(wb, 'Devoluções', base); XLSX.writeFile(wb, `Painel_devolucoes_${p.ano || 'todos'}${p.mes ? '_' + pad(p.mes) : ''}_${dataArq()}.xlsx`); };
 }
 function folhaDevs(wb, nome, lst) {   // uma linha por item (as mesmas colunas da importação: dá para exportar, ajustar e importar)
@@ -8276,7 +8294,7 @@ function exportarDevs(lst) {
   logar(PAGINAS.devolucoes.nome, `Exportou ${lst.length} devolução(ões)`);
 }
 function agruparDevsImp(R) {   // importação: as linhas (uma por item) com a mesma NF de devolução e o mesmo cliente viram uma devolução
-  const ITEM = ['sku', 'descricao', 'lote', 'quantidade'], grupos = new Map(), linhas = R.novos.length; let n = 0;
+  const ITEM = ['sku', 'descricao', 'lote', 'quantidade', 'qtd_avariada'], grupos = new Map(), linhas = R.novos.length; let n = 0;
   for (const x of R.novos) {
     const k = x.d.nf_devolucao ? norm(`${x.d.nf_devolucao}|${x.d.cliente}`) : '#' + (n++);
     const g = grupos.get(k) || { lins:[], d:{ itens:[] } }; grupos.set(k, g); g.lins.push(x.lin);
@@ -8284,32 +8302,31 @@ function agruparDevsImp(R) {   // importação: as linhas (uma por item) com a m
     if (x.d.extras) g.d.extras = { ...x.d.extras, ...(g.d.extras || {}) };
     const it = Object.fromEntries(ITEM.filter(c => x.d[c] != null).map(c => [c, x.d[c]]));
     if (it.sku) { const p = prodPorCodigo(it.sku); if (p) { it.sku = p.codigo; it.descricao ||= p.descricao || null; } }
-    if (it.sku || it.descricao) g.d.itens.push({ sku:null, descricao:null, lote:null, quantidade:null, ...it });
+    if (it.sku || it.descricao) g.d.itens.push({ sku:null, descricao:null, lote:null, quantidade:null, qtd_avariada:null, registro_id:null, ...it });
   }
   const novos = [];
   for (const g of grupos.values()) {
     const d = g.d, lin = g.lins.length > 1 ? `${g.lins[0]}–${g.lins[g.lins.length - 1]}` : g.lins[0];
     if (d.nf_devolucao && (S.devs || []).some(x => norm(x.nf_devolucao) === norm(d.nf_devolucao) && norm(x.cliente) === norm(d.cliente))) { R.ignorados.push(...g.lins); continue; }
-    const rec = recDoTicket(d.ticket); if (rec) d.reclamacao_id = rec.id;
+    if (d._rec != null) d.reclamacao_id = d._rec; delete d._rec;
+    if (d.avaria == null && (Number(d.volumes_avariados) > 0 || d.itens.some(i => Number(i.qtd_avariada) > 0))) d.avaria = true;
     if (d.volumes_avariados != null && d.volumes != null && d.volumes_avariados > d.volumes) { R.erros.push({ lin, msg:'VOLUMES AVARIADOS maior que VOLUMES' }); continue; }
-    if (d.avaria == null && Number(d.volumes_avariados) > 0) d.avaria = true;
-    if (d.avaria != null || d.gerou_retrabalho != null) Object.assign(d, { conferida:true, conferido_por:S.perfil.nome + ' (importação)', conferido_em:new Date().toISOString() });   // com a análise preenchida, entra como analisada
+    if (d.avaria != null || d.volumes != null || d.data_chegada) Object.assign(d, { conferida:true, conferido_por:S.perfil.nome + ' (importação)', conferido_em:new Date().toISOString() });
+    if (d.conferida && d.avaria == null) d.avaria = Number(d.volumes_avariados) > 0;
     if (d.avaria) d.causador ||= 'Transportadora'; else { if (d.avaria === false) d.volumes_avariados ??= 0; delete d.causador; }
-    if (!S.sql330) { delete d.ticket; delete d.gerou_retrabalho; }
     novos.push({ lin, d });
   }
-  R.novos = novos; R.extra = `${linhas} linha(s) de itens → ${novos.length} devolução(ões)${S.sql330 ? '' : ' · sem a seção 32 do banco, o ticket e o retrabalho ficam de fora'}`;
+  R.novos = novos; R.extra = `${linhas} linha(s) de itens → ${novos.length} devolução(ões)`;
 }
 
 /* =====================================================================
-   DEVOLUÇÃO · registro (recebimento) e análise da Qualidade, ficha
+   DEVOLUÇÃO · cadastro, ficha, conferência do CD e resolução
    ===================================================================== */
-const recDoTicket = t => { const n = Number(String(t ?? '').replace(/\D/g, '')); return n ? (S.recs || []).find(r => r.numero === n) : null; };   // reclamação do sistema com o mesmo nº do ticket
 function linhaItemDev(i = {}) {
   const x = { qtd_avariada:i.qtd_avariada ?? null, registro_id:i.registro_id ?? null };
   return `<tr data-x="${esc(JSON.stringify(x))}"><td><input class="obs-in dv-sku" list="dlProdutos" value="${esc(i.sku || '')}" style="width:100px"></td><td><input class="obs-in dv-desc" value="${esc(i.descricao || '')}" style="width:270px"></td>
     <td><input class="obs-in dv-lote" value="${esc(i.lote || '')}" style="width:100px"></td><td><input class="obs-in dv-qtd" type="number" min="0" step="any" value="${esc(i.quantidade ?? '')}" style="width:90px"></td>
-    <td>${i.registro_id ? '<span class="peq" title="Este item tem avaria ligada: não sai da devolução">🔒</span>' : '<button class="btn-mini" type="button" title="Tirar o item" onclick="this.closest(\'tr\').remove()">✕</button>'}</td></tr>`;
+    <td>${i.registro_id ? '<span class="peq" title="Este item tem avaria aberta: não sai da devolução">🔒</span>' : '<button class="btn-mini" type="button" title="Tirar o item" onclick="this.closest(\'tr\').remove()">✕</button>'}</td></tr>`;
 }
 function ligarItensDev() {
   $('dvIts').querySelectorAll('.dv-sku').forEach(inp => inp.onchange = () => { const p = prodPorCodigo(inp.value), tr = inp.closest('tr');
@@ -8320,107 +8337,190 @@ function lerItensDev() {
     return { sku:v('.dv-sku') || null, descricao:v('.dv-desc') || null, lote:v('.dv-lote') || null, quantidade:v('.dv-qtd') === '' ? null : Number(v('.dv-qtd')), qtd_avariada:x.qtd_avariada ?? null, registro_id:x.registro_id ?? null }; })
     .filter(i => i.sku || i.descricao || i.registro_id);
 }
-const segSN = (id, v) => `<div class="seg peq-seg" id="${id}"><button type="button" data-v="nao" class="${v === false ? 'ativo' : ''}">Não</button><button type="button" data-v="sim" class="${v === true ? 'ativo' : ''}">Sim</button></div>`;
-const lerSN = id => { const b = $(id).querySelector('.ativo'); return b ? b.dataset.v === 'sim' : null; };
 function editarDev(id, pre = {}) {
   if (!S.sql34) return toast(AVISO_SQL34, 'erro');
-  const d = id ? devPorId(id) : { data_chegada:hojeISO(), ...pre }, analisada = !!d.conferida;
-  abrirModal(`<h3>${id ? `${analisada ? '✎ Editar' : '🔎 Análise da Qualidade ·'} ${cod('devolucao', d.numero)}` : '➕ Nova devolução de cliente'}</h3>
-    <p class="peq" style="margin-top:-4px">O recebimento registra a devolução e a segrega no CD; a Qualidade preenche a análise e conclui. O restante (crédito, troca) segue no Zendesk.</p>
-    <div class="sec-tit">Recebimento</div>
+  const d = id ? devPorId(id) : { ...pre }, rec = d.reclamacao_id ? recPorId(d.reclamacao_id) : null;
+  abrirModal(`<h3>${id ? `✎ Editar ${cod('devolucao', d.numero)}` : '➕ Nova devolução de cliente'}</h3>
     <div class="form-grid">
-      <div class="campo"><label>Data de chegada ao CD *</label><input id="dvCh" type="date" value="${esc(d.data_chegada || '')}"></div>
-      <div class="campo"><label>Nº do ticket (Zendesk)</label><input id="dvTk" value="${esc(d.ticket || '')}" placeholder="ex.: 49109" ${S.sql330 ? '' : 'disabled title="Precisa da seção 32 do banco"'}></div>
-      <div class="campo" style="grid-column:span 2"><label>Cliente *</label><input id="dvCli" list="dlCliDev" value="${esc(d.cliente || '')}" ${id ? '' : 'autofocus'}></div>
+      <div class="campo" style="grid-column:span 2"><label>Cliente *</label><input id="dvCli" list="dlCliDev" value="${esc(d.cliente || '')}" autofocus></div>
       <div class="campo"><label>NF de devolução</label><input id="dvNf" value="${esc(d.nf_devolucao || '')}"></div>
-      <div class="campo"><label>NF de venda</label><input id="dvNfv" value="${esc(d.nf_venda || '')}"></div>
+      <div class="campo"><label>NF de venda (original)</label><input id="dvNfv" value="${esc(d.nf_venda || '')}"></div>
+      <div class="campo"><label>Motivo</label><select id="dvMot">${optsL('dev.motivo', d.motivo, 'Selecione...')}</select></div>
+      <div class="campo"><label>Reclamação (nº do ticket)</label><input id="dvRec" list="dlRecDev" value="${rec ? esc(tk(rec.numero)) : ''}" placeholder="opcional"></div>
+      <div class="campo"><label>Valor da NF (R$)</label><input id="dvVal" type="number" min="0" step="0.01" value="${esc(d.valor ?? '')}"></div>
+      <div class="campo"><label>Chegada ao CD</label><input id="dvCh" type="date" value="${esc(d.data_chegada || '')}"><span class="dica">Se já chegou (a conferência também registra).</span></div>
       <div class="campo"><label>Transportadora</label><input id="dvTr" list="dlTransp" value="${esc(d.transportadora || '')}"></div>
-      <div class="campo"><label>Volumes recebidos</label><input id="dvVol" type="number" min="0" step="1" value="${esc(d.volumes ?? '')}"><span class="dica">Entra nas avarias a cada 100 volumes da transportadora.</span></div></div>
-    <div class="sec-tit">Análise da Qualidade</div>
-    <div class="form-grid">
-      <div class="campo"><label>Motivo da devolução</label><select id="dvMot">${optsL('dev.motivo', d.motivo, 'Selecione...')}</select></div>
-      <div class="campo"><label>Teve avaria?</label>${segSN('dvAv', d.conferida || d.avaria != null ? avariaDev(d) : null)}</div>
-      <div class="campo dv-av"><label>Volumes avariados</label><input id="dvVa" type="number" min="0" step="1" value="${esc(d.volumes_avariados || '')}"></div>
-      <div class="campo dv-av"><label>Quem causou a avaria</label><select id="dvQ">${opts(CAUSADORES, d.causador || '', 'Selecione...')}</select><span class="dica">Transportadora: conta na avaliação dela.</span></div>
-      <div class="campo"><label>Gerou retrabalho?</label>${S.sql330 ? segSN('dvRt', d.gerou_retrabalho ?? null) : '<div class="peq">Precisa da seção 32 do banco.</div>'}</div>
-      <div class="campo largo"><label>Observação</label><textarea id="dvObs" style="min-height:54px" placeholder="ex.: caixa amassada na lateral; 5401 terá as caixas trocadas">${esc(d.observacao || '')}</textarea></div>
-      ${!id ? '<div class="campo largo"><label>Evidências (fotos, NF...)</label><input type="file" id="dvEv" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></div>' : ''}</div>
+      <div class="campo"><label>CT-e</label><input id="dvCte" value="${esc(d.cte || '')}"></div>
+      <div class="campo"><label>Volumes</label><input id="dvVol" type="number" min="0" step="1" value="${esc(d.volumes ?? '')}"></div>
+      <div class="campo largo"><label>Observação</label><textarea id="dvObs" style="min-height:54px">${esc(d.observacao || '')}</textarea></div>
+      ${!id ? '<div class="campo largo"><label>Evidências (NF, fotos das caixas...)</label><input type="file" id="dvEv" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></div>' : ''}</div>
     ${cxForm('devolucao', d)}
-    <div class="sec-tit">Itens devolvidos (opcional)</div><div class="tabela" style="max-height:260px"><table class="it-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote</th><th>Quantidade</th><th></th></tr></thead>
+    <div class="sec-tit">Itens devolvidos</div><div class="tabela" style="max-height:300px"><table class="it-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote</th><th>Quantidade</th><th></th></tr></thead>
       <tbody id="dvIts">${(d.itens?.length ? d.itens : [{}]).map(linhaItemDev).join('')}</tbody></table></div>
     <button class="btn secondary small" style="margin-top:8px" id="dvAdd" type="button">+ Adicionar item</button>
-    <div class="modal-acoes"><button class="btn secondary" onclick="${id ? `abrirDev(${id})` : 'fecharModal()'}">Voltar</button>
-      ${analisada ? '<button class="btn" id="dvOk">Salvar</button>' : '<button class="btn secondary" id="dvOk">Salvar (aguardando análise)</button><button class="btn verde" id="dvConc">✓ Concluir análise</button>'}</div>`, true);
-  const avCampos = () => document.querySelectorAll('.dv-av').forEach(c => c.hidden = lerSN('dvAv') !== true);
-  ['dvAv', 'dvRt'].forEach(k => $(k) && ($(k).onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; const ja = b.classList.contains('ativo');
-    $(k).querySelectorAll('button').forEach(x => x.classList.remove('ativo')); if (!ja) b.classList.add('ativo'); if (k === 'dvAv') { avCampos(); if (lerSN('dvAv') && !$('dvQ').value) $('dvQ').value = 'Transportadora'; } }));
-  avCampos(); ligarItensDev();
+    <div class="modal-acoes"><button class="btn secondary" onclick="${id ? `abrirDev(${id})` : 'fecharModal()'}">Voltar</button><button class="btn" id="dvOk">Salvar</button></div>`, true);
+  $('dlRecDev').innerHTML = S.recs.slice(0, 500).map(r => `<option value="${tk(r.numero)}">${esc([r.cliente || r.revenda, r.produto].filter(Boolean).join(' · '))}</option>`).join('');
+  ligarItensDev();
   $('dvAdd').onclick = () => { $('dvIts').insertAdjacentHTML('beforeend', linhaItemDev()); ligarItensDev(); };
-  const salvarDev = async concluir => {
-    const v = i => $(i).value.trim(), av = lerSN('dvAv'), rtv = $('dvRt') ? lerSN('dvRt') : null, fechar = concluir || analisada;
-    const dd = { data_chegada:v('dvCh') || null, cliente:v('dvCli'), nf_devolucao:v('dvNf') || null, nf_venda:v('dvNfv') || null, transportadora:v('dvTr') || null,
-      volumes:v('dvVol') === '' ? null : Math.round(Number(v('dvVol'))), motivo:v('dvMot') || null, avaria:av, observacao:v('dvObs') || null, itens:lerItensDev() };
-    dd.volumes_avariados = av ? (v('dvVa') === '' ? null : Math.round(Number(v('dvVa')))) : av === false ? 0 : null; dd.causador = av ? v('dvQ') || null : null;
-    if (S.sql330) Object.assign(dd, { ticket:v('dvTk') || null, gerou_retrabalho:rtv });
-    if (!dd.data_chegada) return toast('Informe a data de chegada ao CD.', 'erro');
-    if (!dd.cliente) return toast('Informe o cliente.', 'erro');
-    if (dd.volumes != null && (isNaN(dd.volumes) || dd.volumes < 0)) return toast('Volumes recebidos inválidos.', 'erro');
-    if (dd.volumes_avariados != null && (isNaN(dd.volumes_avariados) || dd.volumes_avariados < 0)) return toast('Volumes avariados inválidos.', 'erro');
-    if (dd.volumes != null && dd.volumes_avariados != null && dd.volumes_avariados > dd.volumes) return toast('Os volumes avariados não podem passar dos volumes recebidos.', 'erro');
+  $('dvOk').onclick = async () => {
+    const v = i => $(i).value.trim(), recTxt = v('dvRec'), recN = recTxt ? Number(recTxt.replace(/\D/g, '')) : null, recX = recN ? S.recs.find(r => r.numero === recN) : null;
+    if (!v('dvCli')) return toast('Informe o cliente.', 'erro');
+    if (recTxt && !recX) return toast(`Reclamação ${recTxt} não encontrada (use o nº do ticket).`, 'erro');
+    const dd = { cliente:v('dvCli'), nf_devolucao:v('dvNf') || null, nf_venda:v('dvNfv') || null, motivo:v('dvMot') || null, reclamacao_id:recX?.id ?? null, valor:v('dvVal') === '' ? null : Number(v('dvVal')),
+      data_chegada:v('dvCh') || null, transportadora:v('dvTr') || null, cte:v('dvCte') || null, volumes:v('dvVol') === '' ? null : Math.round(Number(v('dvVol'))), observacao:v('dvObs') || null, itens:lerItensDev() };
+    if (dd.valor != null && (isNaN(dd.valor) || dd.valor < 0)) return toast('Valor da NF inválido.', 'erro');
+    if (dd.volumes != null && (isNaN(dd.volumes) || dd.volumes < 0)) return toast('Volumes inválidos.', 'erro');
     if (dd.itens.some(i => i.quantidade != null && (isNaN(i.quantidade) || i.quantidade < 0))) return toast('Quantidade do item inválida.', 'erro');
-    if (fechar) {
-      if (!dd.motivo) return toast('Para concluir a análise, informe o motivo da devolução.', 'erro');
-      if (av == null) return toast('Para concluir a análise, informe se teve avaria.', 'erro');
-      if (av && !dd.causador) return toast('Informe quem causou a avaria.', 'erro');
-      if (S.sql330 && rtv == null) return toast('Para concluir a análise, informe se gerou retrabalho.', 'erro');
-    }
-    if (dd.nf_devolucao && S.devs.some(x => x.id !== id && norm(x.nf_devolucao) === norm(dd.nf_devolucao) && norm(x.cliente) === norm(dd.cliente))) return toast(`A NF de devolução ${dd.nf_devolucao} desse cliente já está registrada.`, 'erro');
+    if (dd.nf_devolucao && S.devs.some(x => x.id !== id && norm(x.nf_devolucao) === norm(dd.nf_devolucao) && norm(x.cliente) === norm(dd.cliente))) return toast(`A NF de devolução ${dd.nf_devolucao} desse cliente já está cadastrada.`, 'erro');
     if (!comCx('devolucao', d, dd)) return;
-    const rec = recDoTicket(dd.ticket); if (rec) dd.reclamacao_id = rec.id; else if (!id && pre.reclamacao_id) dd.reclamacao_id = pre.reclamacao_id;
-    if (concluir) Object.assign(dd, { conferida:true, conferido_por:S.perfil.nome, conferido_em:new Date().toISOString() });
-    const files = [...($('dvEv')?.files || [])], resumo = [dd.motivo, av ? `com avaria${dd.volumes_avariados ? ` (${dd.volumes_avariados} volume(s))` : ''} · quem causou: ${dd.causador}` : av === false ? 'sem avaria' : '', rtv === true ? 'gerou retrabalho' : rtv === false ? 'sem retrabalho' : ''].filter(Boolean).join(' · ');
-    document.querySelectorAll('#dvOk, #dvConc').forEach(b => b.disabled = true);
+    const files = [...($('dvEv')?.files || [])];
+    $('dvOk').disabled = true;
     try {
       if (dd.transportadora) dd.transportadora = await garantirTransp(dd.transportadora);
       let x;
-      if (id) { x = await db(sb.from('sgq_devolucoes').update(dd).eq('id', id).select().single()); historico('devolucao', id, concluir ? 'Análise concluída' : 'Dados alterados', concluir ? resumo : cxDiff('devolucao', d.extras, dd.extras).join('\n')); }
+      if (id) { x = await db(sb.from('sgq_devolucoes').update(dd).eq('id', id).select().single()); historico('devolucao', id, 'Dados alterados', cxDiff('devolucao', d.extras, dd.extras).join('\n')); }
       else { x = await db(sb.from('sgq_devolucoes').insert({ ...dd, criado_por:S.perfil.nome }).select().single());
-        historico('devolucao', x.id, 'Devolução registrada', [dd.ticket ? `ticket ${dd.ticket}` : '', dd.nf_devolucao ? `NF ${dd.nf_devolucao}` : ''].filter(Boolean).join(' · '));
-        if (concluir) historico('devolucao', x.id, 'Análise concluída', resumo); }
+        historico('devolucao', x.id, 'Devolução cadastrada', [dd.motivo, `${dd.itens.length} item(ns)`, recX ? `reclamação ${tk(recX.numero)}` : ''].filter(Boolean).join(' · ')); }
       if (files.length) await enviarArquivos('devolucao', x.id, files);
-      await carregarDev(); S.logRef = cod('devolucao', x.numero); toast(`${cod('devolucao', x.numero)} ${concluir ? 'analisada' : 'salva'}.${S.sql330 ? '' : ' ' + AVISO_SQL330}`, S.sql330 ? 'ok' : 'erro'); badgesMenu();
+      await carregarDev(); S.logRef = cod('devolucao', x.numero); toast(`${cod('devolucao', x.numero)} salva.`, 'ok'); badgesMenu();
       if (S.pagina === 'devolucoes') pDevolucoes(); abrirDev(x.id);
-    } catch (e) { document.querySelectorAll('#dvOk, #dvConc').forEach(b => b.disabled = false); toast(erroMsg(e), 'erro'); }
+    } catch (e) { $('dvOk').disabled = false; toast(erroMsg(e), 'erro'); }
   };
-  $('dvOk').onclick = () => salvarDev(false); if ($('dvConc')) $('dvConc').onclick = () => salvarDev(true);
 }
 async function abrirDev(id) {
   const d = devPorId(id); if (!d) return toast('Devolução não encontrada.', 'erro');
   const ed = pode('pv.devol', 'editar'), st = statusDev(d), regs = regsDaDev(d), rec = d.reclamacao_id ? recPorId(d.reclamacao_id) : null, its = d.itens || [], tr = transpPorNome(d.transportadora), cd = cod('devolucao', d.numero);
   abrirModal(`<div class="ficha-top"><div><h3>📦 ${cd} · Devolução de cliente ${tagDev(st)}</h3>
-      <div class="peq" style="margin-top:4px">${esc(d.cliente)}${d.ticket ? ' · ticket ' + esc(d.ticket) : ''}${d.nf_devolucao ? ' · NF de devolução ' + esc(d.nf_devolucao) : ''} · registrada por ${esc(d.criado_por || '—')} em ${fmtDH(d.criado_em)}</div></div>
-    <div class="acoes-l">${ed ? (d.conferida ? `<button class="btn secondary small" onclick="editarDev(${id})">✎ Editar</button>` : `<button class="btn verde small" onclick="editarDev(${id})">🔎 Analisar</button>`) : ''}
+      <div class="peq" style="margin-top:4px">${esc(d.cliente)}${d.nf_devolucao ? ' · NF de devolução ' + esc(d.nf_devolucao) : ''} · cadastrada por ${esc(d.criado_por || '—')} em ${fmtDH(d.criado_em)}</div></div>
+    <div class="acoes-l">${ed ? `<button class="btn secondary small" onclick="editarDev(${id})">✎ Editar</button>
+        <button class="btn small ${d.conferida ? 'secondary' : 'verde'}" onclick="conferirDev(${id})">📦 ${d.conferida ? 'Conferência' : 'Conferência do CD'}</button>
+        ${d.conferida ? `<button class="btn small ${d.resolucao ? 'secondary' : 'verde'}" onclick="resolverDev(${id})">💰 Resolução</button>` : ''}` : ''}
+      
       ${isAdmin() && !regs.length ? `<button class="btn perigo small" onclick="excluirDev(${id})">Excluir</button>` : ''}
       <button class="btn small" onclick="fecharModal()">Fechar</button></div></div>
-    <div class="ficha-box"><h4>Recebimento</h4><div class="ver-grid">
-      ${cel('Chegada ao CD', fmtData(dataDev(d)))}${cel('Ticket (Zendesk)', esc(d.ticket || ''))}${cel('Cliente', esc(d.cliente))}${cel('NF de devolução', esc(d.nf_devolucao))}${cel('NF de venda', esc(d.nf_venda))}
-      ${cel('Transportadora', tr && pode('forn.transp') ? `<a href="#" onclick="verTransp(${tr.id});return false">${esc(tr.nome)}</a>` : esc(d.transportadora))}${cel('Volumes recebidos', d.volumes != null ? fmtN(d.volumes) : '')}
-      ${rec ? cel('Reclamação', `${pode('rec.lista') ? `<a href="#" onclick="abrirFicha(${rec.id});return false">Nº ${tk(rec.numero)}</a>` : `Nº ${tk(rec.numero)}`} ${tagStatus(rec.status)}`) : ''}</div></div>
-    <div class="ficha-box"><h4>🔎 Análise da Qualidade</h4>${d.conferida ? `<div class="ver-grid">
-      ${cel('Motivo', esc(d.motivo))}${cel('Teve avaria', avariaDev(d) ? `<b style="color:var(--err)">Sim</b> · ${fmtN(volAvDev(d))} volume(s)` : 'Não')}${cel('Quem causou', avariaDev(d) ? esc(d.causador || 'não informado') : '—')}
-      ${cel('Gerou retrabalho', d.gerou_retrabalho === true ? '<b>Sim</b>' : d.gerou_retrabalho === false ? 'Não' : '')}${cel('Analisada por', `${esc(d.conferido_por || '')}${d.conferido_em ? ' · ' + fmtDH(d.conferido_em) : ''}`)}</div>`
-      : `<div class="peq">Aguardando a análise da Qualidade: o recebimento segregou a devolução no CD${d.data_chegada ? ` em ${fmtData(d.data_chegada)}` : ''}.${d.motivo ? ` Motivo informado: <b>${esc(d.motivo)}</b>.` : ''}</div>`}
-      ${d.observacao ? `<div class="ver-grid" style="margin-top:8px">${cel('Observação', esc(d.observacao).replace(/\n/g, '<br>'), true)}</div>` : ''}${cxVer('devolucao', d, null) ? `<div class="ver-grid" style="margin-top:8px">${cxVer('devolucao', d, null)}</div>` : ''}</div>
-    ${its.length ? `<div class="ficha-box"><h4>Itens (${its.length})</h4><div style="overflow:auto"><table class="hist-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote</th><th class="n">Quantidade</th></tr></thead><tbody>
-      ${its.map(i => `<tr><td><b>${esc(i.sku || '')}</b></td><td>${esc(i.descricao || '')}</td><td>${esc(i.lote || '')}</td><td class="n">${fmtN(i.quantidade)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-    ${regs.length ? `<div class="ficha-box"><h4>⚠️ Avarias registradas no SGQ para esta devolução (${regs.length})</h4>${regs.map(r => `<div class="item-rec"><span><a href="#" onclick="abrirRegistro(${r.id});return false"><b>${cod(r.tipo, r.numero)}</b></a> · ${esc(r.sku || r.descricao || '')} lote ${esc(r.lote || '—')} · ${fmtN(r.quantidade)} un.</span><span>${tagReg(r.status)}</span></div>`).join('')}</div>` : ''}
-    ${d.resolucao ? `<div class="ficha-box"><h4>💰 Resolução (registro anterior)</h4><div class="ver-grid">${cel('Resolução', esc(d.resolucao))}${cel('Data', fmtData(d.data_resolucao))}</div></div>` : ''}
+    ${d.conferida && avariaDev(d) && d.ressalva === false ? '<div class="aviso">⚠ Avaria sem ressalva no CT-e: sem a ressalva, a transportadora pode recusar a indenização.</div>' : ''}
+    <div class="ficha-box"><h4>Andamento</h4>${stepperDev(d)}</div>
+    <div class="ficha-box"><h4>Dados da devolução</h4><div class="ver-grid">
+      ${cel('Cliente', esc(d.cliente))}${cel('NF de devolução', esc(d.nf_devolucao))}${cel('NF de venda', esc(d.nf_venda))}${cel('Motivo', esc(d.motivo))}
+      ${cel('Reclamação', rec ? `${pode('rec.lista') ? `<a href="#" onclick="abrirFicha(${rec.id});return false">Nº ${tk(rec.numero)}</a>` : `Nº ${tk(rec.numero)}`} ${tagStatus(rec.status)}` : '')}${cel('Valor da NF', d.valor != null ? brl(d.valor) : '')}
+      ${d.observacao ? cel('Observação', esc(d.observacao).replace(/\n/g, '<br>'), true) : ''}${cxVer('devolucao', d, null)}</div></div>
+    <div class="ficha-box"><h4>🚚 Conferência no CD</h4>${d.conferida || d.data_chegada || d.transportadora || d.volumes != null ? `<div class="ver-grid">
+      ${cel('Chegada ao CD', fmtData(d.data_chegada))}${cel('Transportadora', tr && pode('forn.transp') ? `<a href="#" onclick="verTransp(${tr.id});return false">${esc(tr.nome)}</a>` : esc(d.transportadora))}${cel('CT-e', esc(d.cte))}${cel('Volumes recebidos', fmtN(d.volumes))}
+      ${d.conferida ? `${cel('Caixas avariadas', avariaDev(d) ? `<b style="color:var(--err)">Sim</b> · ${fmtN(volAvDev(d))} volume(s)` : 'Não')}${cel('Ressalva no CT-e', avariaDev(d) ? (snTxt(d.ressalva) || 'não informado') : '—')}
+        ${cel('Quem causou a avaria', avariaDev(d) ? esc(d.causador || '') : '—')}${cel('Conferida por', `${esc(d.conferido_por || '')}${d.conferido_em ? ' · ' + fmtDH(d.conferido_em) : ''}`)}`
+        : cel('Situação', '<span class="tag t-rec">Aguardando conferência</span>')}</div>` : '<div class="peq">Ainda não chegou ao CD ou não foi conferida.</div>'}</div>
+    <div class="ficha-box"><h4>Itens (${its.length})</h4>${its.length ? `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote</th><th class="n">Qtd</th><th class="n">Avariada</th><th>Avaria</th></tr></thead><tbody>
+      ${its.map(i => { const r = itemAvaria(d, i); return `<tr><td><b>${esc(i.sku || '')}</b></td><td>${esc(i.descricao || '')}</td><td>${esc(i.lote || '')}</td><td class="n">${fmtN(i.quantidade)}</td><td class="n">${fmtN(i.qtd_avariada)}</td>
+        <td>${r ? `<a href="#" onclick="abrirRegistro(${r.id});return false"><b>${cod(r.tipo, r.numero)}</b></a> ${tagReg(r.status)}` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="peq">Nenhum item informado.</div>'}</div>
+    <div class="ficha-box"><h4>🔎 Qualidade</h4>${regs.length ? regs.map(r => { const rets = S.rets.filter(t => t.registro_id === r.id), descs = S.descs.filter(x => x.registro_id === r.id);
+        return `<div class="item-rec"><span>⚠️ <a href="#" onclick="abrirRegistro(${r.id});return false"><b>${cod(r.tipo, r.numero)}</b></a> · ${esc(r.sku || r.descricao || '')} lote ${esc(r.lote || '—')} · ${fmtN(r.quantidade)} un. · ${esc(r.destinacao || 'sem destinação')}${rets.map(t => ` · 🛠️ <a href="#" onclick="abrirRetrabalho(${t.id});return false">${cod('retrabalho', t.numero)}</a>`).join('')}${descs.map(x => ` · 🗑️ <a href="#" onclick="abrirDescarte(${x.id});return false">${cod('descarte', x.numero)}</a>`).join('')}</span><span>${tagReg(r.status)}</span></div>`; }).join('')
+      : `<div class="peq">${d.conferida ? (avariaDev(d) ? 'Nenhuma avaria aberta para esta devolução.' : 'Sem avaria na conferência: não passa pela Qualidade.') : 'Se houver caixa avariada, a avaria é aberta na conferência do CD.'}</div>`}</div>
+    <div class="ficha-box"><h4>💰 Resolução</h4>${d.resolucao ? `<div class="ver-grid">${cel('Resolução', esc(d.resolucao))}${cel('Data', fmtData(d.data_resolucao))}</div>` : '<div class="peq">Ainda não resolvida com o cliente.</div>'}</div>
     <div class="ficha-box"><h4>Evidências</h4><div id="arqL" class="peq">Carregando...</div>
       ${ed ? '<label class="btn secondary small" style="display:inline-block;margin-top:10px">📎 Anexar<input type="file" id="arqAdd" multiple hidden accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></label>' : ''}</div>
     <div class="ficha-box"><h4>Histórico</h4><div id="dvHist" class="peq">Carregando...</div></div>`, true);
   if ($('arqAdd')) $('arqAdd').onchange = async e => { const fs = [...e.target.files]; if (!fs.length) return; $('arqL').textContent = 'Enviando...'; await enviarArquivos('devolucao', id, fs); listarArquivos('devolucao', id, 'arqL', ed); };
   listarArquivos('devolucao', id, 'arqL', ed);
   const h = await historicoHTML('devolucao', id); if ($('dvHist')) $('dvHist').outerHTML = `<div>${h}</div>`;
+}
+function conferirDev(id) {
+  const d = devPorId(id), its = (d.itens || []).map(i => ({ ...i })), jaAv = d.conferida && avariaDev(d), cd = cod('devolucao', d.numero);
+  abrirModal(`<h3>📦 Conferência do CD · ${cd}</h3><p class="peq">${esc(d.cliente)}${d.nf_devolucao ? ' · NF de devolução ' + esc(d.nf_devolucao) : ''}${d.conferida ? ` · conferida por ${esc(d.conferido_por || '')} em ${fmtDH(d.conferido_em)} (salvar de novo atualiza)` : ''}</p>
+    <div class="form-grid">
+      <div class="campo"><label>Chegada ao CD *</label><input type="date" id="cfD" value="${esc(d.data_chegada || hojeISO())}"></div>
+      <div class="campo"><label>Transportadora *</label><input id="cfT" list="dlTransp" value="${esc(d.transportadora || '')}"></div>
+      <div class="campo"><label>CT-e</label><input id="cfC" value="${esc(d.cte || '')}"></div>
+      <div class="campo"><label>Volumes recebidos *</label><input type="number" min="0" step="1" id="cfV" value="${esc(d.volumes ?? '')}"></div></div>
+    <div class="campo" style="margin-top:12px"><label>Chegou caixa avariada (amassada, rasgada, molhada, violada)?</label><div class="seg" id="cfA"><button type="button" data-v="nao" class="${jaAv ? '' : 'ativo'}">Não</button><button type="button" data-v="sim" class="${jaAv ? 'ativo' : ''}">Sim, com avaria</button></div></div>
+    <div id="cfAv"></div>
+    <div class="form-grid" style="margin-top:12px"><div class="campo largo"><label>Fotos e documentos da conferência</label><input type="file" id="cfEv" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></div>
+      <div class="campo largo"><label>Observação da conferência</label><input id="cfO" placeholder="ex.: 2 caixas amassadas na lateral, fita violada"></div></div>
+    <div class="modal-acoes"><button class="btn secondary" onclick="abrirDev(${id})">Voltar</button><button class="btn verde" id="cfOk">Registrar conferência</button></div>`, true);
+  const sim = () => $('cfA').querySelector('.ativo').dataset.v === 'sim';
+  const campos = () => {
+    $('cfAv').innerHTML = !sim() ? `<div class="aviso azul" style="margin-top:10px">Sem avaria: a devolução segue direto para a resolução com o cliente.${regsDaDev(d).length ? ' As avarias já abertas para esta devolução continuam na aba Avarias.' : ''}</div>` : `<div class="form-grid" style="margin-top:10px">
+        <div class="campo"><label>Volumes avariados *</label><input type="number" min="1" step="1" id="cfVA" value="${esc(d.volumes_avariados || '')}"></div>
+        <div class="campo"><label>Ressalva anotada no CT-e / canhoto?</label><select id="cfR">${opts(['Sim', 'Não'], d.ressalva === true ? 'Sim' : d.ressalva === false ? 'Não' : '', 'Selecione...')}</select><span class="dica">Sem a ressalva, fica difícil cobrar da transportadora.</span></div>
+        <div class="campo"><label>Quem causou *</label><select id="cfQ">${opts(CAUSADORES, d.causador || 'Transportadora')}</select><span class="dica">Transportadora: conta na avaliação dela, não na do fornecedor.</span></div>
+        <div class="campo"><label>Gravidade da avaria</label><select id="cfG">${optsL('nc.classif.avaria', '', 'Selecione...')}</select></div>
+        <div class="campo largo"><label>Descrição da avaria *</label><textarea id="cfP" style="min-height:54px">Caixas avariadas na devolução</textarea></div></div>
+      ${its.length ? `<div class="sec-tit">Quantidade avariada por item · cada item avariado abre uma avaria na Qualidade</div><div class="tabela" style="max-height:260px"><table class="it-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote</th><th class="n">Qtd</th><th>Qtd avariada</th><th>Avaria</th></tr></thead><tbody>
+        ${its.map((i, k) => { const r = itemAvaria(d, i); return `<tr><td><b>${esc(i.sku || '')}</b></td><td>${esc(i.descricao || '')}</td><td>${esc(i.lote || '')}</td><td class="n">${fmtN(i.quantidade)}</td>
+          <td><input class="obs-in cf-qa" data-k="${k}" type="number" min="0" step="any" value="${esc(i.qtd_avariada ?? '')}" style="width:90px"></td><td>${r ? `${cod(r.tipo, r.numero)} ${tagReg(r.status)}` : '<span class="peq">abre ao salvar</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
+        : '<div class="aviso azul" style="margin-top:8px">A devolução não tem itens: abre uma avaria só, com os volumes avariados (dá para completar SKU e lote na avaria).</div>'}`;
+  };
+  $('cfA').querySelectorAll('button').forEach(b => b.onclick = () => { $('cfA').querySelectorAll('button').forEach(x => x.classList.toggle('ativo', x === b)); campos(); });
+  campos();
+  $('cfOk').onclick = async () => {
+    const v = i => $(i).value.trim(), av = sim(), vol = v('cfV') === '' ? null : Number(v('cfV'));
+    if (!v('cfD')) return toast('Informe a data de chegada ao CD.', 'erro');
+    if (!v('cfT')) return toast('Informe a transportadora.', 'erro');
+    if (vol == null || isNaN(vol) || vol < 0 || !Number.isInteger(vol)) return toast('Informe os volumes recebidos (número inteiro).', 'erro');
+    const novo = { data_chegada:v('cfD'), transportadora:v('cfT'), cte:v('cfC') || null, volumes:vol, avaria:av, conferida:true, conferido_por:S.perfil.nome, conferido_em:new Date().toISOString() };
+    let qa = [], desc = '', grav = null;
+    if (av) {
+      const va = Number(v('cfVA') || 0); if (!(va > 0) || !Number.isInteger(va)) return toast('Informe quantos volumes chegaram avariados.', 'erro');
+      if (va > vol) return toast(`Volumes avariados (${va}) não pode passar dos volumes recebidos (${vol}).`, 'erro');
+      desc = v('cfP'); if (!desc) return toast('Descreva a avaria.', 'erro');
+      Object.assign(novo, { volumes_avariados:va, ressalva:v('cfR') === 'Sim' ? true : v('cfR') === 'Não' ? false : null, causador:v('cfQ') || 'Transportadora' });
+      grav = v('cfG') || null;
+      qa = [...document.querySelectorAll('.cf-qa')].map(inp => ({ k:Number(inp.dataset.k), q:inp.value.trim() === '' ? null : Number(inp.value) }));
+      if (qa.some(x => x.q != null && (isNaN(x.q) || x.q < 0))) return toast('Quantidade avariada inválida.', 'erro');
+      const maior = qa.find(x => x.q != null && Number(its[x.k].quantidade) > 0 && x.q > Number(its[x.k].quantidade));
+      if (maior) return toast(`Item ${its[maior.k].sku || maior.k + 1}: a quantidade avariada (${fmtN(maior.q)}) passa da quantidade devolvida (${fmtN(its[maior.k].quantidade)}).`, 'erro');
+      if (its.length && !qa.some(x => x.q > 0) && !regsDaDev(d).length) return toast('Informe a quantidade avariada de pelo menos um item: é ela que abre a avaria na Qualidade.', 'erro');
+    } else Object.assign(novo, { volumes_avariados:0, ressalva:null, causador:null });
+    const files = [...($('cfEv')?.files || [])], obs = v('cfO');   // lidos antes da confirmação (ela troca o conteúdo da janela)
+    if (!av && regsDaDev(d).some(r => !regFinal(r)) && !await confirmar(`Já há avaria aberta para esta devolução. Marcar <b>sem avaria</b> não exclui a avaria: se foi engano, exclua-a na aba Avarias. Continuar?`, 'Continuar', false, () => conferirDev(id))) return;
+    if ($('cfOk')) $('cfOk').disabled = true;
+    try {
+      novo.transportadora = await garantirTransp(novo.transportadora);
+      const itens = its.map(i => ({ ...i })), abertas = [];
+      qa.forEach(x => { itens[x.k].qtd_avariada = x.q; });
+      if (av) {
+        const prob = `${desc} · devolução ${cd} de ${d.cliente}${d.nf_devolucao ? ', NF ' + d.nf_devolucao : ''} · ${novo.volumes_avariados} de ${fmtN(vol)} volume(s) avariado(s)${novo.ressalva === true ? ' · com ressalva no CT-e' : novo.ressalva === false ? ' · sem ressalva no CT-e' : ''}`;
+        const base = { tipo:'avaria', data:novo.data_chegada, origem:'Devolução de cliente', classificacao:grav, responsavel:S.perfil.nome, local:'Devoluções', status:'Aberto', criado_por:S.perfil.nome,
+          causador:novo.causador, transportadora:novo.transportadora, devolucao_id:id, problema:prob };
+        const abrir = async x => { const r = await db(sb.from('sgq_registros').insert({ ...base, ...x }).select().single()); abertas.push(r);
+          historico('registro', r.id, 'Avaria registrada na conferência da devolução', `${cd} · ${d.cliente} · quem causou: ${novo.causador}`); return r; };
+        if (!itens.length && !regsDaDev(d).length) await abrir({ descricao:`Volumes da devolução ${cd}`, quantidade:novo.volumes_avariados });
+        for (const i of itens) {
+          const r0 = itemAvaria(d, i);
+          if (r0) { i.registro_id = r0.id;
+            const mud = {}; if (i.qtd_avariada > 0 && Number(r0.quantidade) !== Number(i.qtd_avariada)) mud.quantidade = i.qtd_avariada;
+            if (r0.causador !== novo.causador) mud.causador = novo.causador; if (norm(r0.transportadora) !== norm(novo.transportadora)) mud.transportadora = novo.transportadora;
+            if (!regFinal(r0) && Object.keys(mud).length) { await db(sb.from('sgq_registros').update(mud).eq('id', r0.id)); historico('registro', r0.id, 'Atualizada pela conferência da devolução', Object.entries(mud).map(([k, x]) => `${k}: ${x}`).join(' · ')); }
+            continue; }
+          if (!(i.qtd_avariada > 0)) continue;
+          const p = prodPorCodigo(i.sku), r = await abrir({ sku:i.sku, descricao:i.descricao || p?.descricao || null, fabricante:p?.fabricante || null, lote:i.lote, quantidade:i.qtd_avariada });
+          i.registro_id = r.id;
+        }
+      }
+      novo.itens = itens;
+      await db(sb.from('sgq_devolucoes').update(novo).eq('id', id));
+      if (files.length) await enviarArquivos('devolucao', id, files);
+      historico('devolucao', id, d.conferida ? 'Conferência alterada' : 'Conferência do CD registrada', [`${fmtN(vol)} volume(s) · transportadora ${novo.transportadora}${novo.cte ? ' · CT-e ' + novo.cte : ''}`,
+        av ? `Com avaria: ${novo.volumes_avariados} volume(s) · ressalva no CT-e: ${snTxt(novo.ressalva) || 'não informado'} · quem causou: ${novo.causador}` : 'Sem avaria',
+        abertas.length ? `${abertas.length} avaria(s) aberta(s)` : '', obs].filter(Boolean).join('\n'));
+      await carregarSGQ(); S.logRef = cd; badgesMenu();
+      toast(`${cd}: conferência registrada${abertas.length ? ` · ${abertas.length} avaria(s) aberta(s) para a Qualidade` : ''}.`, 'ok');
+      if (S.pagina === 'devolucoes') pDevolucoes(); abrirDev(id);
+    } catch (e) { toast(erroMsg(e), 'erro'); await carregarSGQ(true); if ($('cfOk')) $('cfOk').disabled = false; else abrirDev(id); }
+  };
+}
+function resolverDev(id) {
+  const d = devPorId(id), cd = cod('devolucao', d.numero), qualAberta = regsDaDev(d).some(r => !regFinal(r));
+  abrirModal(`<h3>💰 Resolução · ${cd}</h3><p class="peq">${esc(d.cliente)}${d.nf_devolucao ? ' · NF ' + esc(d.nf_devolucao) : ''}${d.valor != null ? ' · ' + brl(d.valor) : ''}</p>
+    <div class="form-grid"><div class="campo"><label>Resolução *</label><select id="rsR">${optsL('dev.resolucao', d.resolucao, 'Selecione...')}</select></div>
+      <div class="campo"><label>Data</label><input type="date" id="rsD" value="${esc(d.data_resolucao || hojeISO())}"></div>
+      <div class="campo"><label>Valor da NF (R$)</label><input type="number" min="0" step="0.01" id="rsV" value="${esc(d.valor ?? '')}"></div>
+      <div class="campo largo"><label>Observação</label><input id="rsO" placeholder="ex.: crédito lançado na fatura de dezembro"></div></div>
+    ${qualAberta ? '<div class="aviso azul">A Qualidade ainda está tratando a avaria desta devolução: ela só fica Encerrada quando a avaria for finalizada.</div>' : ''}
+    <div class="modal-acoes">${d.resolucao ? '<button class="btn perigo" style="margin-right:auto" id="rsDel">Desfazer resolução</button>' : ''}<button class="btn secondary" onclick="abrirDev(${id})">Voltar</button><button class="btn verde" id="rsOk">Salvar resolução</button></div>`);
+  const salvar = async (dd, acao, obs) => { try { await db(sb.from('sgq_devolucoes').update(dd).eq('id', id)); historico('devolucao', id, acao, obs); await carregarDev(); S.logRef = cd; toast(`${cd}: ${acao.toLowerCase()}.`, 'ok'); badgesMenu(); if (S.pagina === 'devolucoes') pDevolucoes(); abrirDev(id); } catch (e) { toast(erroMsg(e), 'erro'); } };
+  $('rsOk').onclick = () => { const r = $('rsR').value, val = $('rsV').value.trim(); if (!r) return toast('Escolha a resolução.', 'erro'); if (val !== '' && (isNaN(Number(val)) || Number(val) < 0)) return toast('Valor inválido.', 'erro');
+    salvar({ resolucao:r, data_resolucao:$('rsD').value || hojeISO(), valor:val === '' ? null : Number(val) }, `Resolução: ${r}`, $('rsO').value.trim()); };
+  if ($('rsDel')) $('rsDel').onclick = () => salvar({ resolucao:null, data_resolucao:null }, 'Resolução desfeita', $('rsO').value.trim());
 }
 async function excluirDev(id) {
   const d = devPorId(id), cd = cod('devolucao', d.numero);
@@ -8440,25 +8540,25 @@ function boxDevRec(r) {   // na ficha da reclamação: as devoluções ligadas e
 function novaDevDaRec(recId) {
   const r = recPorId(recId); if (!r) return;
   const m = norm(r.motivo), mot = /AVARIA|EMBALAGEM/.test(m) ? 'Avaria no transporte' : /DEFEITO|FUNCIONAMENTO|FALHA/.test(m) ? 'Produto com defeito' : null;
-  editarDev(null, { cliente:r.cliente || r.revenda || '', nf_venda:r.nota_fiscal || null, reclamacao_id:r.id, ticket:String(r.numero), motivo:mot,
+  editarDev(null, { cliente:r.cliente || r.revenda || '', nf_venda:r.nota_fiscal || null, reclamacao_id:r.id, motivo:mot,
     itens:[{ sku:r.codigo || null, descricao:r.produto || null, lote:r.lote || null, quantidade:r.quantidade ?? null }] });
 }
 function cardDevPv(f) {   // dashboard do pós-venda (mesmo ano e mês)
   if (!S.sql34 || !pode('pv.devol')) return '';
-  const base = S.devs.filter(d => noPeriodo(dataDev(d), f.ano, f.mes)), an = base.filter(d => d.conferida), av = an.filter(avariaDev), rt = an.filter(retDev), ag = S.devs.filter(d => !d.conferida).length;
+  const base = S.devs.filter(d => noPeriodo(dataDev(d), f.ano, f.mes)), conf = base.filter(d => d.conferida), av = conf.filter(avariaDev), vol = somaQ(conf, 'volumes'), va = conf.reduce((s, d) => s + volAvDev(d), 0), meta = metaTransp();
   return `<div class="card"><div class="linha entre"><h3 style="margin:0">📦 Devoluções de clientes</h3><button class="btn secondary small" onclick="irPara('devolucoes')">Abrir devoluções</button></div>
-    <div class="grid g-kpi" style="margin-top:12px">${kpiD(null, 'No período', fmtN(base.length), `${an.length} analisada(s)`)}${kpiD(null, 'Aguardando análise', fmtN(ag), 'agora, no CD', ag ? 'warn' : 'ok')}
-      ${kpiD(null, 'Com avaria', fmtN(av.length), an.length ? `${fmtPct(av.length / an.length)} das analisadas` : 'no período', av.length ? 'err' : 'ok')}
-      ${kpiD(null, 'Geraram retrabalho', fmtN(rt.length), an.length ? `${fmtPct(rt.length / an.length)} das analisadas` : 'no período', rt.length ? 'warn' : 'ok')}</div></div>`;
+    <div class="grid g-kpi" style="margin-top:12px">${kpiD(null, 'No período', fmtN(base.length), `${conf.length} conferida(s)`)}${kpiD(null, 'Aguardando conferência', fmtN(S.devs.filter(d => !d.conferida).length), 'agora, no CD', 'warn')}
+      ${kpiD(null, 'Com avaria', fmtN(av.length), conf.length ? `${fmtPct(av.length / conf.length)} das conferidas` : 'no período', av.length ? 'err' : 'ok')}
+      ${kpiD(null, 'Avarias a cada 100 volumes', vol ? fmt1(va * 100 / vol) : '—', `meta ${fmt1(meta)}`, vol ? (va * 100 / vol > meta ? 'err' : 'ok') : '')}</div></div>`;
 }
 
 /* =====================================================================
    FORNECEDORES · TRANSPORTADORAS (cadastro e avaliação)
    ===================================================================== */
-function dadosTransp(nome, ini, fim) {   // devoluções analisadas e avarias/RNC/ocorrências que a transportadora causou, no período
+function dadosTransp(nome, ini, fim) {   // devoluções conferidas e avarias/RNC/ocorrências que a transportadora causou, no período
   const k = norm(nome), em = x => !!x && String(x).slice(0, 10) >= ini && String(x).slice(0, 10) <= fim;
   const devs = (S.devs || []).filter(d => d.conferida && norm(d.transportadora) === k && em(dataDev(d)));
-  const vol = somaQ(devs, 'volumes'), va = devs.reduce((s, d) => s + volAvDev(d), 0), comAv = devs.filter(avariaDev), semRess = comAv.filter(d => d.ressalva === false);
+  const vol = somaQ(devs, 'volumes'), va = devs.reduce((s, d) => s + volAvDev(d), 0), comAv = devs.filter(avariaDev), semRess = comAv.filter(d => d.ressalva !== true);
   const regs = (S.regs || []).filter(r => causadorDe(r) === 'Transportadora' && norm(transpDe(r)) === k && em(r.data)), ids = new Set(regs.map(r => r.id));
   const rets = (S.rets || []).filter(t => ids.has(t.registro_id)), rIds = new Set(rets.map(t => t.id)), horas = somaQ(rets, 'horas');
   const descs = (S.descs || []).filter(x => ids.has(x.registro_id) || rIds.has(x.retrabalho_id));
@@ -8581,16 +8681,16 @@ function editarMetaTransp() {
 function resumoDevIA(ano) {
   if (!S.sql34) return null;
   const doAno = S.devs.filter(d => dataDev(d).startsWith(ano)), conf = doAno.filter(d => d.conferida), vol = somaQ(conf, 'volumes'), va = conf.reduce((s, d) => s + volAvDev(d), 0);
-  return { ano, devolucoes:doAno.length, aguardando_analise:S.devs.filter(d => !d.conferida).length, geraram_retrabalho:conf.filter(retDev).length,
+  return { ano, devolucoes:doAno.length, aguardando_conferencia:S.devs.filter(d => !d.conferida).length, aguardando_resolucao:S.devs.filter(d => statusDev(d) === 'Aguardando resolução').length,
     com_avaria:conf.filter(avariaDev).length, volumes:vol, volumes_avariados:va, avarias_a_cada_100_volumes:vol ? Math.round(va * 1000 / vol) / 10 : null, meta_transportadoras:metaTransp(),
-    por_motivo:contar(doAno, d => d.motivo).slice(0, 8), quem_causou:contar(conf.filter(avariaDev), d => d.causador || '(não informado)'),
+    por_motivo:contar(doAno, d => d.motivo).slice(0, 8),
     transportadoras:nomesTransp().map(n => { const r = dadosTransp(n, `${ano}-01-01`, `${ano}-12-31`); return { nome:n, volumes:r.vol, volumes_avariados:r.va, a_cada_100:r.taxa != null ? Math.round(r.taxa * 10) / 10 : null, situacao:r.sit, avarias_causadas:r.regs.length, sem_ressalva_cte:r.semRess.length, horas_retrabalho:r.horas }; })
       .filter(x => x.volumes || x.avarias_causadas) };
 }
 function textoDevIA() {
   const r = resumoDevIA(String(new Date().getFullYear())); if (!r) return 'As devoluções de clientes ainda não estão no banco (rode o supabase_sgq.sql da versão 3.4).';
   const fora = r.transportadoras.filter(t => t.situacao === 'Fora da meta');
-  return `Em ${r.ano}: ${r.devolucoes} devolução(ões) de clientes, ${r.com_avaria} com avaria; ${fmtN(r.volumes_avariados)} de ${fmtN(r.volumes)} volume(s) avariado(s)${r.avarias_a_cada_100_volumes != null ? ` (${fmt1(r.avarias_a_cada_100_volumes)} a cada 100; meta ${fmt1(r.meta_transportadoras)})` : ''}. Geraram retrabalho: ${r.geraram_retrabalho} · aguardando a análise da Qualidade: ${r.aguardando_analise}.${fora.length ? ` Fora da meta: ${fora.map(t => `${t.nome} (${fmt1(t.a_cada_100)})`).join(', ')}.` : ''}`;
+  return `Em ${r.ano}: ${r.devolucoes} devolução(ões) de clientes, ${r.com_avaria} com avaria; ${fmtN(r.volumes_avariados)} de ${fmtN(r.volumes)} volume(s) avariado(s)${r.avarias_a_cada_100_volumes != null ? ` (${fmt1(r.avarias_a_cada_100_volumes)} a cada 100; meta ${fmt1(r.meta_transportadoras)})` : ''}. Aguardando conferência: ${r.aguardando_conferencia} · aguardando resolução: ${r.aguardando_resolucao}.${fora.length ? ` Fora da meta: ${fora.map(t => `${t.nome} (${fmt1(t.a_cada_100)})`).join(', ')}.` : ''}`;
 }
 function insightsDev(ano) {
   if (!S.sql34) return [];
@@ -8598,7 +8698,7 @@ function insightsDev(ano) {
   nomesTransp().forEach(n => { const r = dadosTransp(n, `${ano}-01-01`, `${ano}-12-31`);
     if (r.sit === 'Fora da meta') out.push({ n:2, ic:'🚚', t:`${n} está fora da meta de avarias no transporte`, d:`${fmt1(r.taxa)} avarias a cada 100 volumes em ${ano} (meta ${fmt1(r.meta)}): ${fmtN(r.va)} de ${fmtN(r.vol)} volume(s)${r.semRess.length ? ` · ${r.semRess.length} sem ressalva no CT-e` : ''}. Vale tratar com a transportadora.`, pg:'transp' }); });
   const paradas = S.devs.filter(d => !d.conferida && d.data_chegada && diasEntre(d.data_chegada, hojeISO()) > 2);
-  if (paradas.length) out.push({ n:2, ic:'📦', t:`${paradas.length} devolução(ões) chegaram há mais de 2 dias e aguardam a análise da Qualidade`, d:'Faça a análise para registrar o motivo, a avaria e quem causou enquanto a devolução está segregada no CD.', pg:'devolucoes' });
+  if (paradas.length) out.push({ n:2, ic:'📦', t:`${paradas.length} devolução(ões) chegaram há mais de 2 dias e não foram conferidas`, d:'Confira no CD para abrir a avaria a tempo e registrar a ressalva com a transportadora.', pg:'devolucoes' });
   return out;
 }
 /* =====================================================================
@@ -10955,7 +11055,7 @@ const SEC_RA = [
   ['amostras', '📤', 'Amostras enviadas', 'Pedidos de amostra que saíram para os clientes: pedidos, unidades e horas'],
   ['reclamacoes', '💬', 'Reclamações de clientes', 'Pós-venda: reclamações no ano, resultado, motivo, fabricante e produto'],
   ['tecnovigilancia', '🩺', 'Tecnovigilância', 'Casos de tecnovigilância: queixas técnicas, eventos adversos e conclusão da análise'],
-  ['devolucoes', '↩️', 'Devoluções de clientes', 'Devoluções, motivo, avarias por transportadora, quem causou e retrabalho']];
+  ['devolucoes', '↩️', 'Devoluções de clientes', 'Devoluções, volumes, avarias por transportadora, motivo e clientes']];
 // colunas de cada parte na planilha (o cabeçalho é achado sozinho; vale qualquer um dos nomes)
 const COLS_RA = {
   chegadas:[['data', 'DATA DE CHEGADA', /^DATA|CHEGADA|^MES$|^MÊS$/, 'd'], ['processo', 'PROCESSO / PO', /PROCESSO|^PO\b|^P\.?O\.?$|PEDIDO/], ['fornecedor', 'FORNECEDOR', /FORNEC|FABRICANTE/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/],
@@ -10989,8 +11089,7 @@ const COLS_RA = {
     ['evento', 'EVENTO ADVERSO (SIM / NÃO)', /EVENTO ADVERSO/]],
   devolucoes:[['data', 'DATA DE CHEGADA', /CHEGADA|RECEBIMENTO|^DATA$|^MES$/, 'd'], ['nf', 'NF DE DEVOLUÇÃO', /N.*DEVOLU|^NFD$|^NF$/], ['cliente', 'CLIENTE', /CLIENTE|RAZAO SOCIAL/], ['motivo', 'MOTIVO', /MOTIVO/],
     ['transportadora', 'TRANSPORTADORA', /TRANSPORT/], ['volumes', 'VOLUMES', /^VOLUMES$|QTD.*VOLUMES|VOLUMES RECEBIDOS/, 'n'], ['volumes_avariados', 'VOLUMES AVARIADOS', /AVARIAD/, 'n'],
-    ['avaria', 'AVARIA (SIM / NÃO)', /^AVARIA$|TEVE AVARIA|COM AVARIA/], ['causador', 'QUEM CAUSOU', /QUEM CAUSOU|CAUSADOR/], ['retrabalho', 'GEROU RETRABALHO (SIM / NÃO)', /RETRABALHO/],
-    ['unidades', 'QUANTIDADE (UN.)', /^QUANT|^QTD$|^QTDE|UNIDADES/, 'n'], ['valor', 'VALOR (R$)', /^VALOR/, 'n']] };
+    ['avaria', 'AVARIA (SIM / NÃO)', /^AVARIA$|TEVE AVARIA|COM AVARIA/], ['unidades', 'QUANTIDADE (UN.)', /^QUANT|^QTD$|^QTDE|UNIDADES/, 'n'], ['valor', 'VALOR (R$)', /^VALOR/, 'n']] };
 const MIN_RA = { chegadas:['unidades'], horas:['horas'], afericao:['quantidade'], descarte:['quantidade'], retrabalho:['fabricante'], nc:['tipo'], amostras:['unidades'], reclamacoes:['data', 'produto'], tecnovigilancia:['classificacao'], devolucoes:['cliente'] };
 const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '10234', 'LV2603', 12000, '3:30:00']], horas:[['10/03/2026', 'Treinamento da equipe', '2:00:00', 'Nataly']],
   afericao:[['20/05/2026', '267', 'UN-ESFIGM. VELCRO (AZUL)', 15000, 14920, 80, 'GRU-2026-05', 63410.5, 300]], descarte:[['12/04/2026', '20511', 'AG2401', 40, 'Vencimento', 21000, 1200, 0, 'MTR 12345', 'Ayset Plastik', 16, 12, 'Descarte', 'Sim']],
@@ -10998,7 +11097,7 @@ const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '1
   amostras:[['Março', '674261', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']],
   reclamacoes:[['05/02/2026', '1520', 'Hospital São Lucas', '10234', 'LUVA NITRÍLICA M', 'Pharmaplast', 'LV2603', 'Produto com defeito', 'Resolvido', 'Procedente', 'Não', '20/02/2026']],
   tecnovigilancia:[['10/03/2026', '2026.03.000123', 'Queixa técnica', 'AGULHA HIPODÉRMICA 25X7', '20511', 'Shanghai SA Medical', 'AG2401', 'Agulha quebrando no uso', 'Confirmada', 'Análise concluída', 'Não']],
-  devolucoes:[['02/12/2027', '102345', 'Hospital Santa Clara', 'Avaria no transporte', 'Braspress', 4, 1, 'Sim', 'Transportadora', 'Não', 200, 1850.5]] };
+  devolucoes:[['02/12/2027', '102345', 'Hospital Santa Clara', 'Avaria no transporte', 'Braspress', 4, 1, 'Sim', 200, 1850.5]] };
 const MESES_NOME = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 Object.assign(S, { ra:{ ano:String(new Date().getFullYear()) } });
 const anoRA = v => String(v || '').slice(0, 4), mesRA = v => { const m = Number(String(v || '').slice(5, 7)); return m >= 1 && m <= 12 ? m : null; };
@@ -11039,7 +11138,7 @@ function sistemaRA(ano) {
     return { data:t.data_recebida || r.data_abertura, notificacao:t.numero_notificacao || '', classificacao:t.classificacao || '', produto:r.produto || '', codigo:r.codigo || '', fabricante:r.fabricante || '',
       lote:r.lote || '', problema:t.problema || '', conclusao:t.conclusao || '', situacao:t.concluida ? 'Análise concluída' : 'Em investigação', evento:tvEA(r) ? 'Sim' : 'Não' }; });
   D.devolucoes = (S.devs || []).filter(d => no(dataDev(d))).map(d => ({ data:dataDev(d), nf:d.nf_devolucao || '', cliente:d.cliente || '', motivo:d.motivo || '', transportadora:d.transportadora || '',
-    volumes:Number(d.volumes || 0), volumes_avariados:d.conferida ? volAvDev(d) : 0, avaria:d.conferida && avariaDev(d) ? 'Sim' : 'Não', causador:d.conferida && avariaDev(d) ? d.causador || '' : '', retrabalho:d.gerou_retrabalho === true ? 'Sim' : 'Não', unidades:(d.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0), 0), valor:Number(d.valor || 0) }));
+    volumes:Number(d.volumes || 0), volumes_avariados:d.conferida ? volAvDev(d) : 0, avaria:d.conferida && avariaDev(d) ? 'Sim' : 'Não', unidades:(d.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0), 0), valor:Number(d.valor || 0) }));
   return D;
 }
 
@@ -11120,8 +11219,7 @@ function lerSecaoRA(sec, linhas, ano, brutas, nomeAba = '') {
       r.situacao = /CONCLU|ENCERR|FINALIZ/.test(norm(r.situacao)) || (r.conclusao && !r.situacao) ? 'Análise concluída' : 'Em investigação';
       r.evento = /^S/.test(norm(r.evento)) || r.classificacao === 'Evento adverso' ? 'Sim' : 'Não'; r.fabricante = capRA(r.fabricante, true); }
     if (sec === 'devolucoes') { if (!r.cliente && !r.nf) continue;
-      const av = /^(S|SIM|X|1)$/.test(norm(r.avaria)) || r.volumes_avariados > 0; r.avaria = av ? 'Sim' : 'Não'; if (av && !r.volumes_avariados) r.volumes_avariados = 1; r.motivo = capRA(r.motivo);
-      r.causador = av ? capRA(r.causador) : ''; r.retrabalho = /^(S|SIM|X|1)$/.test(norm(r.retrabalho)) ? 'Sim' : 'Não'; }
+      const av = /^(S|SIM|X|1)$/.test(norm(r.avaria)) || r.volumes_avariados > 0; r.avaria = av ? 'Sim' : 'Não'; if (av && !r.volumes_avariados) r.volumes_avariados = 1; r.motivo = capRA(r.motivo); }
     if (sec === 'nc') { const t = norm(r.tipo); r.tipo = /RNC|NAO CONF/.test(t) ? 'RNC' : /OCORR/.test(t) ? 'Ocorrência' : /AVARIA/.test(t) ? 'Avaria' : r.tipo; r.status = /FECH|ENCERR|CONCLU|RESOLV|LIBERAD/.test(norm(r.status)) ? 'Fechada' : 'Aberta'; }
     out.push(r);
   }
@@ -11254,13 +11352,11 @@ function blocosRA(sec, l, ano) {
   if (sec === 'devolucoes') {
     if (!l.length && Number(ano) < DEV_RA_DESDE) return { kpis:[], linhas:[], semPagina:true, aviso:`Devoluções de clientes: o dado passa a ser controlado em ${DEV_RA_DESDE}. A partir daí, os números saem do sistema (Pós-venda › Devoluções de clientes).` };
     const vol = somaRA(l, 'volumes'), va = somaRA(l, 'volumes_avariados'), comAv = l.filter(x => x.avaria === 'Sim').length, val = somaRA(l, 'valor'), un = somaRA(l, 'unidades'), tr = x => x.transportadora || 'Sem transportadora';
-    const rt = l.filter(x => x.retrabalho === 'Sim').length;
     return { kpis:[['Devoluções', fmtN(l.length), `${fmtN(distRA(l, 'cliente'))} cliente(s)`, 'pos'], ['Volumes recebidos', fmtN(vol), un ? `${fmtN(un)} un. devolvidas` : ''],
-        ['Com avaria', fmtN(comAv), vol ? `${fmtN(va)} volume(s) avariado(s) · ${fmtPct(va / vol)}` : `${l.length ? fmtPct(comAv / l.length) : ''} das devoluções`, comAv ? 'err' : 'ok'],
-        ['Geraram retrabalho', fmtN(rt), l.length ? `${fmtPct(rt / l.length)} das devoluções` : '', rt ? 'warn' : 'ok'], ...(val ? [['Valor devolvido', brl(val), 'soma das devoluções']] : [])],
+        ['Com avaria', fmtN(comAv), vol ? `${fmtN(va)} volume(s) avariado(s) · ${fmtPct(va / vol)}` : '', comAv ? 'err' : 'ok'], ...(val ? [['Valor devolvido', brl(val), 'soma das devoluções']] : [])],
       linhas:[[G('col', 'Devoluções por mês', { vals:mesesRA(l) }), G('hbar', 'Motivo da devolução', { pares:porRA(l, x => x.motivo || 'Sem motivo'), lim:8, vaz:'Sem devoluções no ano.' })],
         [G('emp', 'Volumes por transportadora', { linhas:porRA(l, tr, 'volumes').map(([t]) => { const d = l.filter(x => tr(x) === t); return [t, [somaRA(d, 'volumes') - somaRA(d, 'volumes_avariados'), somaRA(d, 'volumes_avariados')]]; }), nomes:['Sem avaria', 'Avariados'], fmt:fmtN }),
-          G('hbar', 'Quem causou as avarias', { pares:porRA(l.filter(x => x.avaria === 'Sim'), x => x.causador || 'Não informado'), lim:6, vaz:'Nenhuma devolução com avaria.' })]] }; }
+          top10('Clientes que mais devolveram', porRA(l, x => x.cliente || 'Sem cliente'))]] }; }
   return { kpis:[], linhas:[] };
 }
 const resolvRA = x => /RESOLV|ENCERR|FINALIZ|CONCLU|FECHAD/.test(norm(x.status)) || (!x.status && !!x.encerramento);   // reclamação resolvida
