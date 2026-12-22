@@ -4885,7 +4885,7 @@ function editarGru(id) {
     ${cxForm('gru', g)}
     <div class="sec-tit">Itens da GRU (SKU, lote e quantidade)</div>
     <div class="linha gu-plan-bar"><label class="btn-exp" style="cursor:pointer">⬆ Subir planilha dos itens<input type="file" id="guArq" accept=".xlsx,.xls,.xlsm,.ods,.csv,.txt" hidden></label><button class="btn-link" type="button" id="guMod">📄 Modelo da planilha</button>
-      <span class="peq">Excel ou CSV com as colunas <b>SKU</b>, <b>lote</b> e <b>quantidade</b> (descrição opcional; sem ela, vem do cadastro).</span></div>
+      <span class="peq">Excel ou CSV com <b>SKU</b>, <b>lote</b> e <b>quantidade</b> (descrição opcional; sem ela, vem do cadastro). O <b>relatório de estoque do WMS</b> sobe do jeito que sai.</span></div>
     <div id="guPlan"></div>
     <div style="overflow:auto"><table class="hist-tab"><thead><tr><th>SKU</th><th>Descrição</th><th>Lote *</th><th>Quantidade *</th><th></th></tr></thead><tbody id="guIt">${its.map(linhaItemGru).join('')}</tbody></table></div>
     <button class="btn secondary small" type="button" id="guMais" style="margin-top:6px">+ Item</button><div class="peq" id="guTot" style="margin-top:8px"></div>
@@ -6663,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.28';
+const SGQ_VERSAO = '3.29';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -10629,7 +10629,8 @@ function valorGruForm(forcar) {   // forcar: preenche o valor pelas faixas (digi
 function somaItensForm() { return [...document.querySelectorAll('.giQ')].reduce((s, x) => s + (Number(x.value) || 0), 0); }
 
 /* ---------- Itens da GRU por planilha (SKU, lote e quantidade) ---------- */
-const REGRAS_ITGRU = [['sku', /^SKU|^COD|CODIGO|^ITEM$|^REF|^PRODUTO$/], ['descricao', /DESCRI|^NOME/], ['lote', /^LOTE/], ['quantidade', /^QTD|^QTE|QUANTIDADE|^QUANT/]];
+// também o relatório de estoque do WMS do jeito que sai: Código Produto · Descrição Produto · Lote · Estoque
+const REGRAS_ITGRU = [['sku', /^SKU|^COD|CODIGO|^ITEM$|^REF|^PRODUTO$/], ['descricao', /DESCRI|^NOME/], ['lote', /^LOTE/], ['quantidade', /^QTD|^QTE|QUANTIDADE|^QUANT|^ESTOQUE|^SALDO|^DISPONIVEL/]];
 function modeloItensGru() {
   const wb = XLSX.utils.book_new();
   folha(wb, 'Itens da GRU', ['SKU', 'DESCRIÇÃO', 'LOTE', 'QUANTIDADE'], [['70110', 'ESFIGMOMANOMETRO ANEROIDE ADULTO', 'L-ADU-01', 10000], ['70111', 'ESFIGMOMANOMETRO ANEROIDE INFANTIL', 'L-INF-01', 7500]], [12, 40, 16, 14]);
@@ -10640,13 +10641,14 @@ async function subirItensGru(file) {
   let abas; try { abas = await lerPlanilha(file); } catch (e) { out.innerHTML = `<div class="aviso">${esc(erroMsg(e))}</div>`; return; }
   let ach = null, aba = null;
   for (const a of abas) { ach = acharCabecalho(a.linhas, REGRAS_ITGRU, ['lote', 'quantidade']); if (ach) { aba = a; break; } }
-  if (!ach) { out.innerHTML = '<div class="aviso">Não achei as colunas <b>Lote</b> e <b>Quantidade</b> nas primeiras linhas da planilha. O <b>SKU</b> e a descrição também são lidos, se tiver. Baixe o <b>Modelo da planilha</b> para ver o formato.</div>'; return; }
-  const m = ach.mapa, junta = new Map(), erros = [], fora = new Set(); let repet = 0;
+  if (!ach) { out.innerHTML = '<div class="aviso">Não achei as colunas <b>Lote</b> e <b>Quantidade</b> (ou <b>Estoque</b>, do relatório do WMS) nas primeiras linhas da planilha. O <b>SKU</b> e a descrição também são lidos, se tiver. Baixe o <b>Modelo da planilha</b> para ver o formato.</div>'; return; }
+  const m = ach.mapa, junta = new Map(), erros = [], fora = new Set(); let repet = 0, zerados = 0;
   for (let i = ach.linha + 1; i < aba.linhas.length; i++) {
     const l = aba.linhas[i]; if (!l || l.every(c => vazio(c))) continue;
     const cel = k => m[k] != null ? String(l[m[k]] ?? '').trim() : '', sku = cel('sku'), lote = cel('lote'), qv = l[m.quantidade], q = numPlan(qv);
     if (/^TOTA/.test(norm(sku || lote || String(l[0] ?? '')))) continue;   // linha de total
     if (!lote) { erros.push([i + 1, sku, lote, qv ?? '', 'sem lote']); continue; }
+    if (q === 0) { zerados++; continue; }   // lote com estoque zero no relatório: não entra na GRU
     if (q == null || isNaN(q) || q <= 0 || !Number.isInteger(q)) { erros.push([i + 1, sku, lote, qv ?? '', 'quantidade inválida']); continue; }
     const p = sku ? prodDoCod(sku) : null; if (sku && !p) fora.add(sku);
     const k = norm(sku) + '|' + norm(lote);
@@ -10666,7 +10668,7 @@ async function subirItensGru(file) {
   const tot = itens.reduce((a, x) => a + x.quantidade, 0);
   if (qtdGruTxt($('guQ').value) == null) { $('guQ').value = fmtN(somaItensForm()); valorGruForm(true); }
   somaItensGru();
-  out.innerHTML = `<div class="aviso azul">📄 <b>${esc(file.name)}</b>: ${itens.length} lote(s) · ${fmtN(tot)} un.${novos ? ` · ${novos} novo(s)` : ''}${atual ? ` · ${atual} atualizado(s) (mesmo SKU e lote)` : ''}${repet ? ` · ${repet} linha(s) repetida(s) somada(s)` : ''}.
+  out.innerHTML = `<div class="aviso azul">📄 <b>${esc(file.name)}</b>: ${itens.length} lote(s) · ${fmtN(tot)} un.${novos ? ` · ${novos} novo(s)` : ''}${atual ? ` · ${atual} atualizado(s) (mesmo SKU e lote)` : ''}${repet ? ` · ${repet} linha(s) repetida(s) somada(s)` : ''}${zerados ? ` · ${zerados} lote(s) com estoque zero ficaram de fora` : ''}.
     ${fora.size ? `<br>SKU fora do cadastro de produtos (entra assim mesmo): ${[...fora].slice(0, 6).map(esc).join(', ')}${fora.size > 6 ? '…' : ''}.` : ''}${erros.length ? `<br><b>${erros.length}</b> linha(s) com erro ficaram de fora:` : ''}</div>${erroItensHTML(erros)}`;
   logar('Esfigmomanômetros', `Itens da GRU pela planilha ${file.name}: ${itens.length} lote(s), ${fmtN(tot)} un.${erros.length ? `, ${erros.length} com erro` : ''}`);
 }
