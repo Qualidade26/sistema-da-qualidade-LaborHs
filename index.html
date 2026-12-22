@@ -6663,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.27';
+const SGQ_VERSAO = '3.28';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11028,7 +11028,8 @@ async function salvarComDiag(area, ini) {
 /* =====================================================================
    v3.17 · RELATÓRIO ANUAL DA QUALIDADE (Painéis › Relatório anual)
    No formato do Demonstrativo anual: chegadas no ano, horas de atividades da qualidade, aferição por código,
-   descarte, retrabalho, ocorrências e RNC. Cada parte vem da planilha enviada para aquele ano (2026)
+   descarte, retrabalho, ocorrências e RNC, amostras e o pós-venda (reclamações, tecnovigilância e devoluções de clientes).
+   Cada parte vem da planilha enviada para aquele ano (2026)
    ou, sem planilha, dos dados do sistema (a partir de 2027 tudo sai do sistema).
    ===================================================================== */
 const EQUIPES_RET = ['Qualidade', 'Logística', 'Terceirizado'];
@@ -11049,7 +11050,10 @@ const SEC_RA = [
   ['descarte', '🗑️', 'Demonstrativo de descarte', 'Custos, lotes, SKUs, notas, motivos e custo mensal'],
   ['retrabalho', '🔧', 'Indicadores de retrabalho', 'País de origem, fabricante, causa, custos e horas-homem'],
   ['nc', '⚠️', 'Ocorrências e RNC', 'Por mês, origem, causa e situação'],
-  ['amostras', '📤', 'Amostras enviadas', 'Pedidos de amostra que saíram para os clientes: pedidos, unidades e horas']];
+  ['amostras', '📤', 'Amostras enviadas', 'Pedidos de amostra que saíram para os clientes: pedidos, unidades e horas'],
+  ['reclamacoes', '💬', 'Reclamações de clientes', 'Pós-venda: reclamações no ano, resultado, motivo, fabricante e produto'],
+  ['tecnovigilancia', '🩺', 'Tecnovigilância', 'Casos de tecnovigilância: queixas técnicas, eventos adversos e conclusão da análise'],
+  ['devolucoes', '↩️', 'Devoluções de clientes', 'Devoluções, volumes, avarias por transportadora, motivo e clientes']];
 // colunas de cada parte na planilha (o cabeçalho é achado sozinho; vale qualquer um dos nomes)
 const COLS_RA = {
   chegadas:[['data', 'DATA DE CHEGADA', /^DATA|CHEGADA|^MES$|^MÊS$/, 'd'], ['processo', 'PROCESSO / PO', /PROCESSO|^PO\b|^P\.?O\.?$|PEDIDO/], ['fornecedor', 'FORNECEDOR', /FORNEC|FABRICANTE/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/],
@@ -11070,12 +11074,28 @@ const COLS_RA = {
     ['status', 'STATUS (ABERTA / FECHADA)', /STATUS|SITUA/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['fabricante', 'FABRICANTE', /FABRIC|FORNEC/]],
   amostras:[['data', 'DATA / MÊS DE SAÍDA', /^DATA|^MES\b/, 'd'], ['pedido', 'Nº DO PEDIDO / NF', /^PEDIDO|^N.{0,4}PEDIDO|^NUMERO DO PEDIDO|^NF$|^N.{0,4}NF\b|NOTA FISCAL/], ['cliente', 'CLIENTE', /CLIENTE|DESTINAT|SOLICITANTE/],
     ['codigo', 'SKU', /^COD|^SKU|^ITEM$/], ['descricao', 'DESCRIÇÃO / PRODUTO', /DESCRI|^PRODUTO/], ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'],
-    ['horas', 'HORAS-HOMEM / TEMPO GASTO', /HORA|TEMPO|DURA/, 'h'], ['status', 'STATUS', /STATUS|SITUA/]] };
-const MIN_RA = { chegadas:['unidades'], horas:['horas'], afericao:['quantidade'], descarte:['quantidade'], retrabalho:['fabricante'], nc:['tipo'], amostras:['unidades'] };
+    ['horas', 'HORAS-HOMEM / TEMPO GASTO', /HORA|TEMPO|DURA/, 'h'], ['status', 'STATUS', /STATUS|SITUA/]],
+  // LM.SQ.006 · Matriz de Controle de Reclamação (os mesmos nomes da importação de reclamações do Pós-venda)
+  reclamacoes:[['data', 'DATA DE ABERTURA', /DATA\s*(DE\s*|DA\s*)?(ABERTURA|RECLAMACAO|ENTRADA|RECEBIMENTO)|^ABERTURA|^DATA$|^MES$/, 'd'], ['ticket', 'Nº DO TICKET', /^(N[O°º]?\.?\s*(DO\s*)?TICKET|TICKET|N[O°º]\.?|NUMERO|N[O°º]\s*(DA\s*)?RECLAMACAO)$/],
+    ['cliente', 'CLIENTE', /CLIENTE|REVENDA|DISTRIBUIDOR/], ['codigo', 'CÓDIGO', /^COD|^SKU/], ['produto', 'PRODUTO', /^PRODUTO|DESCRICAO DO PRODUTO|^DESCRICAO$/], ['fabricante', 'FABRICANTE', /^FABRICANTE|^FORNECEDOR/],
+    ['lote', 'LOTE', /^LOTE/], ['motivo', 'MOTIVO', /MOTIVO/], ['status', 'STATUS (ABERTO / RESOLVIDO)', /STATUS|SITUACAO/], ['resultado', 'RESULTADO (PROCEDENTE / IMPROCEDENTE)', /RESULTADO|PARECER|PROCEDEN/],
+    ['tecnovigilancia', 'TECNOVIGILÂNCIA (SIM / NÃO)', /TECNO/], ['encerramento', 'DATA DE ENCERRAMENTO', /ENCERRAMENTO|FECHAMENTO|DATA.*CONCLUSAO/, 'dx']],
+  // LM.SQ.009 · Matriz de Controle de Notificação (tecnovigilância): as colunas que o relatório usa
+  tecnovigilancia:[['data', 'NOTIFICAÇÃO RECEBIDA EM', /RECEBIDA|^DATA\b|^MES$/, 'd'], ['notificacao', 'NÚMERO DA NOTIFICAÇÃO', /NUMERO.*NOTIFICA|^N\W*\s*(DA\s*)?NOTIFICA/], ['classificacao', 'CLASSIFICAÇÃO (QUEIXA TÉCNICA / EVENTO ADVERSO)', /CLASSIFICA/],
+    ['produto', 'PRODUTO', /^PRODUTO/], ['codigo', 'CÓDIGO', /^CODIGO$|^COD\.?$|^SKU/], ['fabricante', 'FABRICANTE', /^FABRICANTE|^FORNECEDOR/], ['lote', 'LOTE', /^LOTE/],
+    ['problema', 'DESCRIÇÃO (PROBLEMA)', /^DESCRICAO$|PROBLEMA/], ['conclusao', 'CONCLUSÃO', /^CONCLUSAO$/], ['situacao', 'HISTÓRICO (ANÁLISE CONCLUÍDA / EM INVESTIGAÇÃO)', /HISTORICO|SITUACAO|^STATUS$/],
+    ['evento', 'EVENTO ADVERSO (SIM / NÃO)', /EVENTO ADVERSO/]],
+  devolucoes:[['data', 'DATA DE CHEGADA', /CHEGADA|RECEBIMENTO|^DATA$|^MES$/, 'd'], ['nf', 'NF DE DEVOLUÇÃO', /N.*DEVOLU|^NFD$|^NF$/], ['cliente', 'CLIENTE', /CLIENTE|RAZAO SOCIAL/], ['motivo', 'MOTIVO', /MOTIVO/],
+    ['transportadora', 'TRANSPORTADORA', /TRANSPORT/], ['volumes', 'VOLUMES', /^VOLUMES$|QTD.*VOLUMES|VOLUMES RECEBIDOS/, 'n'], ['volumes_avariados', 'VOLUMES AVARIADOS', /AVARIAD/, 'n'],
+    ['avaria', 'AVARIA (SIM / NÃO)', /^AVARIA$|TEVE AVARIA|COM AVARIA/], ['unidades', 'QUANTIDADE (UN.)', /^QUANT|^QTD$|^QTDE|UNIDADES/, 'n'], ['valor', 'VALOR (R$)', /^VALOR/, 'n']] };
+const MIN_RA = { chegadas:['unidades'], horas:['horas'], afericao:['quantidade'], descarte:['quantidade'], retrabalho:['fabricante'], nc:['tipo'], amostras:['unidades'], reclamacoes:['data', 'produto'], tecnovigilancia:['classificacao'], devolucoes:['cliente'] };
 const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '10234', 'LV2603', 12000, '3:30:00']], horas:[['10/03/2026', 'Treinamento da equipe', '2:00:00', 'Nataly']],
   afericao:[['20/05/2026', '267', 'UN-ESFIGM. VELCRO (AZUL)', 15000, 14920, 80, 'GRU-2026-05', 63410.5, 300]], descarte:[['12/04/2026', '20511', 'AG2401', 40, 'Vencimento', 21000, 1200, 0, 'MTR 12345', 'Ayset Plastik', 16, 12, 'Descarte', 'Sim']],
   retrabalho:[['08/06/2026', '10234', 'LV2603', 'Pharmaplast', 'Egito', 'Nome da RT errado', 5000, 350, 0, 12, 24, 0]], nc:[['02/07/2026', 'RNC', 'Inspeção de importação', 'Possível falha de fabricação', 'Fechada', '10234', 'Pharmaplast']],
-  amostras:[['Março', '674261', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']] };
+  amostras:[['Março', '674261', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']],
+  reclamacoes:[['05/02/2026', '1520', 'Hospital São Lucas', '10234', 'LUVA NITRÍLICA M', 'Pharmaplast', 'LV2603', 'Produto com defeito', 'Resolvido', 'Procedente', 'Não', '20/02/2026']],
+  tecnovigilancia:[['10/03/2026', '2026.03.000123', 'Queixa técnica', 'AGULHA HIPODÉRMICA 25X7', '20511', 'Shanghai SA Medical', 'AG2401', 'Agulha quebrando no uso', 'Confirmada', 'Análise concluída', 'Não']],
+  devolucoes:[['02/12/2027', '102345', 'Hospital Santa Clara', 'Avaria no transporte', 'Braspress', 4, 1, 'Sim', 200, 1850.5]] };
 const MESES_NOME = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 Object.assign(S, { ra:{ ano:String(new Date().getFullYear()) } });
 const anoRA = v => String(v || '').slice(0, 4), mesRA = v => { const m = Number(String(v || '').slice(5, 7)); return m >= 1 && m <= 12 ? m : null; };
@@ -11109,11 +11129,21 @@ function sistemaRA(ano) {
   D.nc = (S.regs || []).filter(r => no(r.data)).map(r => ({ data:r.data, tipo:r.tipo === 'rnc' ? 'RNC' : r.tipo === 'ocorrencia' ? 'Ocorrência' : 'Avaria', origem:r.origem || 'Sem origem',
     causa:CAUS[r.causador] || r.classificacao || r.causa || 'Sem causa', status:regFinal(r) ? 'Fechada' : 'Aberta', codigo:r.sku || '', fabricante:r.fabricante || '' }));
   D.amostras = [];   // os pedidos de amostra ficam no sistema do Estoque de Amostra: entram pela planilha
+  D.reclamacoes = (S.recs || []).filter(r => no(r.data_abertura)).map(r => ({ data:r.data_abertura, ticket:tk(r.numero), cliente:r.cliente || r.revenda || '', codigo:r.codigo || '', produto:r.produto || '',
+    fabricante:r.fabricante || '', lote:r.lote || '', motivo:r.motivo || '', status:r.status || '', resultado:r.resultado || (RESULTADOS.includes(r.status) ? r.status : ''),
+    tecnovigilancia:r.tecnovigilancia ? 'Sim' : 'Não', encerramento:fechada(r) ? r.data_encerramento || null : null }));
+  D.tecnovigilancia = (S.recs || []).filter(r => r.tecnovigilancia && no((r.tv || {}).data_recebida || r.data_abertura)).map(r => { const t = r.tv || {};
+    return { data:t.data_recebida || r.data_abertura, notificacao:t.numero_notificacao || '', classificacao:t.classificacao || '', produto:r.produto || '', codigo:r.codigo || '', fabricante:r.fabricante || '',
+      lote:r.lote || '', problema:t.problema || '', conclusao:t.conclusao || '', situacao:t.concluida ? 'Análise concluída' : 'Em investigação', evento:tvEA(r) ? 'Sim' : 'Não' }; });
+  D.devolucoes = (S.devs || []).filter(d => no(dataDev(d))).map(d => ({ data:dataDev(d), nf:d.nf_devolucao || '', cliente:d.cliente || '', motivo:d.motivo || '', transportadora:d.transportadora || '',
+    volumes:Number(d.volumes || 0), volumes_avariados:d.conferida ? volAvDev(d) : 0, avaria:d.conferida && avariaDev(d) ? 'Sim' : 'Não', unidades:(d.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0), 0), valor:Number(d.valor || 0) }));
   return D;
 }
 
 /* ---------- leitura da planilha de cada parte ---------- */
 function mesDoTexto(v) { const n = norm(v).toLowerCase(); const i = MESES_NOME.findIndex(m => n.startsWith(m.slice(0, 3))); return i >= 0 ? i + 1 : null; }
+const capRA = (v, nome) => { const s = String(v ?? '').trim().replace(/\s+/g, ' ');   // "AVARIA NO TRANSPORTE" e "avaria no transporte" = "Avaria no transporte"; nome de empresa só tira os espaços
+  return !s || nome || (s !== s.toUpperCase() && s !== s.toLowerCase()) ? s : s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); };
 const vazioRA = v => vazio(v) || (typeof v === 'string' && !v.replace(/[\s\u00a0]/g, ''));
 async function brutasPlanilha(file) {   // horas como 0:45:00 chegam como data: o número da célula dá as horas exatas
   const brutas = {}; try { const buf = await file.arrayBuffer(), b0 = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
@@ -11122,6 +11152,7 @@ async function brutasPlanilha(file) {   // horas como 0:45:00 chegam como data: 
 }
 function valorRA(v, tipo, ano, bruto) {
   if (vazioRA(v)) v = '';
+  if (tipo === 'dx') return vazio(v) ? null : dataDe(v) || null;   // data que não é obrigatória (ex.: encerramento): texto vira vazio
   if ((tipo === 'n' || tipo === 'h') && typeof v === 'string' && !/\d/.test(v)) return 0;   // "R$ -", "ok", "Não": zero
   if (tipo === 'n') { if (vazio(v)) return 0; const x = typeof v === 'number' ? v : numPlan(String(v).replace(/R\$\s?/i, '').trim(), ','); return x == null || isNaN(x) ? NaN : x; }
   if (tipo === 'h') { if (vazio(v)) return 0; if (typeof v === 'number') return v;
@@ -11133,8 +11164,10 @@ function valorRA(v, tipo, ano, bruto) {
 }
 function secaoDaAba(nome, linhas) {   // descobre a parte pelo título da planilha, pelo nome da aba ou, sem isso, pelas colunas
   const n = norm(nome), tit = linhas.filter(l => (l || []).some(c => !vazioRA(c))).slice(0, 8).map(l => l.map(c => norm(c)).join(' ')).join(' ');
+  const titulo = linhas.filter(l => (l || []).some(c => !vazioRA(c))).slice(0, 8).filter(l => l.filter(c => !vazioRA(c)).length <= 3).map(l => l.map(c => norm(c)).join(' ')).join(' ');   // só as linhas de título (poucas células)
+  if (/TECNOVIG|NOTIFICACAO/.test(titulo)) return 'tecnovigilancia'; if (!/RETRABALH|DESCART/.test(titulo)) { if (/RECLAMA/.test(titulo)) return 'reclamacoes'; if (/DEVOLU/.test(titulo)) return 'devolucoes'; }
   if (/AMOSTR/.test(tit)) return 'amostras'; if (/AFERI|ESFIG/.test(tit)) return 'afericao'; if (/DESCART/.test(tit)) return 'descarte'; if (/RETRABALH/.test(tit)) return 'retrabalho';
-  const porNome = [['amostras', /AMOSTR|PEDIDO/], ['retrabalho', /RETRABALH/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
+  const porNome = [['amostras', /AMOSTR|PEDIDO/], ['retrabalho', /RETRABALH/], ['tecnovigilancia', /TECNOVIG|NOTIFICA/], ['reclamacoes', /RECLAMA/], ['devolucoes', /DEVOLU/], ['chegadas', /CHEGAD|IMPORTA|ENTRADA/], ['horas', /HORA/], ['afericao', /AFERI|ESFIG|INMETRO|GRU/], ['descarte', /DESCART/], ['nc', /OCORR|RNC|NAO CONF/]].find(([, re]) => re.test(n));
   if (porNome) return porNome[0];
   let melhor = null, pts = 0;
   for (const [k] of SEC_RA) { const a = acharCabecalho(linhas, COLS_RA[k].map(c => [c[0], c[2]]), MIN_RA[k]); const q = a ? Object.keys(a.mapa).length : 0; if (q > pts) { pts = q; melhor = k; } }
@@ -11157,7 +11190,7 @@ function lerSecaoRA(sec, linhas, ano, brutas, nomeAba = '') {
     const l = linhas[i]; if (!l || l.every(c => vazioRA(c))) continue;
     if (/^TOTA/.test(norm(String(l.find(c => !vazio(c)) ?? '')))) continue;   // linha de total da planilha
     const r = {}, ruins = [];
-    for (const [k, , , t] of cols) { const v = ach.mapa[k] != null ? valorRA(l[ach.mapa[k]], t, ano, brutas?.[i]?.[ach.mapa[k]]) : t === 'n' || t === 'h' ? 0 : t === 'd' ? null : ''; if (Number.isNaN(v) || v === undefined) ruins.push(cols.find(c => c[0] === k)[1]); r[k] = Number.isNaN(v) || v === undefined ? (t === 'd' ? null : 0) : v; }
+    for (const [k, , , t] of cols) { const v = ach.mapa[k] != null ? valorRA(l[ach.mapa[k]], t, ano, brutas?.[i]?.[ach.mapa[k]]) : t === 'n' || t === 'h' ? 0 : t === 'd' || t === 'dx' ? null : ''; if (Number.isNaN(v) || v === undefined) ruins.push(cols.find(c => c[0] === k)[1]); r[k] = Number.isNaN(v) || v === undefined ? (t === 'd' ? null : 0) : v; }
     if (ruins.length) { erros.push([i + 1, ruins.join(', ')]); continue; }
     if (sec === 'amostras') { r.codigo = String(r.codigo || '').toUpperCase(); r.inicio = r.data ? 1 : 0;   // a linha sem mês pertence ao pedido de cima
       if (r.data) { ultA = r.data; foraA = anoRA(r.data) !== ano; } else if (foraA) { fora++; continue; } else r.data = ultA; }
@@ -11173,6 +11206,18 @@ function lerSecaoRA(sec, linhas, ano, brutas, nomeAba = '') {
       if (r.pais) r.pais = r.pais.charAt(0).toUpperCase() + r.pais.slice(1).toLowerCase();   // "china", "EGITO"
       r.causa = String(r.causa || '').replace(/[.\s]+$/, '');
       if (!r.codigo && !r.quantidade && !r.processos && !r.h_qualidade && !r.custo_insumo) continue; }   // linha só com observação
+    if (sec === 'reclamacoes') { if (!r.produto && !r.codigo && !r.cliente && !r.motivo) continue;   // linha só com o número
+      const rs = norm(r.resultado), st = norm(r.status);
+      r.resultado = /IMPROCED/.test(rs) ? 'Improcedente' : /PROCED/.test(rs) ? 'Procedente' : /INCONCL/.test(rs) ? 'Inconclusiva' : /IMPROCED/.test(st) ? 'Improcedente' : /^PROCED/.test(st) ? 'Procedente' : /INCONCL/.test(st) ? 'Inconclusiva' : capRA(r.resultado);
+      r.tecnovigilancia = /^(S|SIM|X|1)$/.test(norm(r.tecnovigilancia)) ? 'Sim' : 'Não'; r.motivo = capRA(r.motivo); r.fabricante = capRA(r.fabricante, true); }
+    if (sec === 'tecnovigilancia') { if (!r.produto && !r.codigo && !r.classificacao && !r.notificacao && !r.problema) continue;
+      const c = norm(r.classificacao), cc = norm(r.conclusao);
+      r.classificacao = /EVENTO/.test(c) ? 'Evento adverso' : /QUEIXA/.test(c) ? 'Queixa técnica' : capRA(r.classificacao);
+      r.conclusao = /^CONFIRM/.test(cc) ? 'Confirmada' : /PROVAV/.test(cc) ? 'Provável' : /INCONCL/.test(cc) ? 'Inconclusiva' : /DESCART|NAO CONFIRM|IMPROCED/.test(cc) ? 'Descartada' : capRA(r.conclusao);
+      r.situacao = /CONCLU|ENCERR|FINALIZ/.test(norm(r.situacao)) || (r.conclusao && !r.situacao) ? 'Análise concluída' : 'Em investigação';
+      r.evento = /^S/.test(norm(r.evento)) || r.classificacao === 'Evento adverso' ? 'Sim' : 'Não'; r.fabricante = capRA(r.fabricante, true); }
+    if (sec === 'devolucoes') { if (!r.cliente && !r.nf) continue;
+      const av = /^(S|SIM|X|1)$/.test(norm(r.avaria)) || r.volumes_avariados > 0; r.avaria = av ? 'Sim' : 'Não'; if (av && !r.volumes_avariados) r.volumes_avariados = 1; r.motivo = capRA(r.motivo); }
     if (sec === 'nc') { const t = norm(r.tipo); r.tipo = /RNC|NAO CONF/.test(t) ? 'RNC' : /OCORR/.test(t) ? 'Ocorrência' : /AVARIA/.test(t) ? 'Avaria' : r.tipo; r.status = /FECH|ENCERR|CONCLU|RESOLV|LIBERAD/.test(norm(r.status)) ? 'Fechada' : 'Aberta'; }
     out.push(r);
   }
@@ -11193,7 +11238,9 @@ function dadosRA(ano) { const sis = sistemaRA(ano), D = {}; SEC_RA.forEach(([k])
     if (D.amostras.linhas.length) H = H.concat(pedidosRA(D.amostras.linhas).filter(p => p.horas).map(p => ({ data:p.data, atividade:'Pedidos de amostra', horas:p.horas, pessoa:'' })));
     D.horas = { ...D.horas, linhas:H };
   }
+  if (Number(ano) < DEV_RA_DESDE && !D.devolucoes.plan) D.devolucoes = { linhas:[], plan:null, desde:DEV_RA_DESDE };   // devoluções de clientes: controle começa em 2027
   return D; }
+const DEV_RA_DESDE = 2027;
 const cancRA = x => /CANCEL/.test(norm(x.status || ''));
 function pedidosRA(l) {
   const ok = l.filter(x => !cancRA(x));
@@ -11285,8 +11332,32 @@ function blocosRA(sec, l, ano) {
     return { kpis:[['RNCs', fmtN(rnc.length), `${fmtN(rnc.filter(x => x.status === 'Fechada').length)} fechada(s)`, 'err'], ['Ocorrências', fmtN(oc.length), ''], ['Avarias', fmtN(av.length), ''], ['Em aberto', fmtN(l.filter(x => x.status === 'Aberta').length), `de ${fmtN(l.length)} registros`, 'warn']],
       linhas:[[G('col', 'Ocorrências por mês', { vals:mesesRA(oc) }), G('col', 'RNC por mês', { vals:mesesRA(rnc) })],
         [G('hbar', 'Origem das ocorrências', { pares:porRA(oc, x => x.origem || 'Sem origem'), lim:8 }), G('hbar', 'Causa das RNCs', { pares:porRA(rnc, x => x.causa || 'Sem causa'), lim:8 }), G('hbar', 'Situação das RNCs', { pares:porRA(rnc, 'status'), lim:4, vaz:'Sem RNC no ano.' })]] }; }
+  const prodRA = x => x.produto ? (x.codigo ? `${x.codigo} · ${x.produto}` : x.produto) : (x.codigo || 'Sem produto');
+  const top10 = (tit, pares) => G('hbar', `${tit}${pares.length > 10 ? ` · 10 de ${fmtN(pares.length)}` : ''}`, { pares:pares.slice(0, 10), lim:10 });
+  if (sec === 'reclamacoes') { const res = l.filter(resolvRA), pro = l.filter(x => x.resultado === 'Procedente').length, imp = l.filter(x => x.resultado === 'Improcedente').length, inc = l.filter(x => x.resultado === 'Inconclusiva').length;
+    const tempos = res.map(x => x.encerramento && x.data ? diasEntre(x.data, x.encerramento) : null).filter(v => v != null && v >= 0), tm = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null;
+    const tv = l.filter(x => x.tecnovigilancia === 'Sim').length, mp = mesesRA(l), nm = mp.filter(v => v).length, an = pro + imp + inc;
+    return { kpis:[['Reclamações', fmtN(l.length), `média ${fmt1(l.length / (nm || 1))} por mês`, 'pos'], ['Resolvidas', fmtN(res.length), l.length ? `${fmtPct(res.length / l.length)} · ${fmtN(l.length - res.length)} em aberto` : '', 'ok'],
+        ['Procedentes', fmtN(pro), an ? `${fmtPct(pro / an)} das analisadas · ${fmtN(imp)} improcedente(s)${inc ? ` · ${fmtN(inc)} inconclusiva(s)` : ''}` : 'sem resultado informado', pro ? 'err' : ''],
+        ['Tempo médio de resolução', tm == null ? '—' : `${fmt1(tm)} dias`, tm == null ? 'sem data de encerramento' : 'da abertura ao encerramento'], ['Tecnovigilância', fmtN(tv), 'reclamações que viraram caso', tv ? 'warn' : '']],
+      linhas:[[G('col', 'Reclamações por mês', { vals:mp }), G('hbar', 'Motivo da reclamação', { pares:porRA(l, x => x.motivo || 'Sem motivo'), lim:10, vaz:'Sem reclamações no ano.' })],
+        [G('hbar', 'Fabricantes', { pares:porRA(l.filter(x => x.fabricante), 'fabricante'), lim:10, vaz:'Fabricante não informado.' }), top10('Produtos mais reclamados', porRA(l, prodRA))]] }; }
+  if (sec === 'tecnovigilancia') { const qt = l.filter(x => x.classificacao === 'Queixa técnica').length, ea = l.filter(x => x.evento === 'Sim').length, conc = l.filter(x => x.situacao === 'Análise concluída').length;
+    return { kpis:[['Casos de tecnovigilância', fmtN(l.length), `${fmtN(distRA(l, 'notificacao'))} notificação(ões)`, 'pos'], ['Queixas técnicas', fmtN(qt), l.length ? `${fmtPct(qt / l.length)} dos casos` : ''],
+        ['Eventos adversos', fmtN(ea), l.length ? `${fmtPct(ea / l.length)} dos casos` : '', ea ? 'err' : 'ok'], ['Análise concluída', fmtN(conc), `${fmtN(l.length - conc)} em investigação`, 'ok']],
+      linhas:[[G('col', 'Casos por mês', { vals:mesesRA(l) }), G('hbar', 'Conclusão da análise', { pares:porRA(l, x => x.conclusao || (x.situacao === 'Análise concluída' ? 'Sem conclusão informada' : 'Em investigação')), lim:6, vaz:'Sem casos no ano.' })],
+        [top10('Produtos com mais casos', porRA(l, prodRA)), G('hbar', 'Fabricantes', { pares:porRA(l.filter(x => x.fabricante), 'fabricante'), lim:10, vaz:'Fabricante não informado.' })]] }; }
+  if (sec === 'devolucoes') {
+    if (!l.length && Number(ano) < DEV_RA_DESDE) return { kpis:[], linhas:[], semPagina:true, aviso:`Devoluções de clientes: o dado passa a ser controlado em ${DEV_RA_DESDE}. A partir daí, os números saem do sistema (Pós-venda › Devoluções de clientes).` };
+    const vol = somaRA(l, 'volumes'), va = somaRA(l, 'volumes_avariados'), comAv = l.filter(x => x.avaria === 'Sim').length, val = somaRA(l, 'valor'), un = somaRA(l, 'unidades'), tr = x => x.transportadora || 'Sem transportadora';
+    return { kpis:[['Devoluções', fmtN(l.length), `${fmtN(distRA(l, 'cliente'))} cliente(s)`, 'pos'], ['Volumes recebidos', fmtN(vol), un ? `${fmtN(un)} un. devolvidas` : ''],
+        ['Com avaria', fmtN(comAv), vol ? `${fmtN(va)} volume(s) avariado(s) · ${fmtPct(va / vol)}` : '', comAv ? 'err' : 'ok'], ...(val ? [['Valor devolvido', brl(val), 'soma das devoluções']] : [])],
+      linhas:[[G('col', 'Devoluções por mês', { vals:mesesRA(l) }), G('hbar', 'Motivo da devolução', { pares:porRA(l, x => x.motivo || 'Sem motivo'), lim:8, vaz:'Sem devoluções no ano.' })],
+        [G('emp', 'Volumes por transportadora', { linhas:porRA(l, tr, 'volumes').map(([t]) => { const d = l.filter(x => tr(x) === t); return [t, [somaRA(d, 'volumes') - somaRA(d, 'volumes_avariados'), somaRA(d, 'volumes_avariados')]]; }), nomes:['Sem avaria', 'Avariados'], fmt:fmtN }),
+          top10('Clientes que mais devolveram', porRA(l, x => x.cliente || 'Sem cliente'))]] }; }
   return { kpis:[], linhas:[] };
 }
+const resolvRA = x => /RESOLV|ENCERR|FINALIZ|CONCLU|FECHAD/.test(norm(x.status)) || (!x.status && !!x.encerramento);   // reclamação resolvida
 function grafHTML(g) {
   if (g.t === 'sku') return caixaRA(g.tit, colunasSkuSVG(g.lista, { unidade:' un.', vazio:'Sem aferições no ano.', titulo:g.tit }));
   if (g.t === 'col') return colRA(g.tit, g.vals, g.fmt || fmtN, g.suf || '');
@@ -11299,6 +11370,7 @@ function corpoRA(sec, l, ano) {
   return corpoBlocoRA(b);
 }
 function corpoBlocoRA(b) {
+  if (b.aviso && !b.kpis.length) return `<div class="ra-nota">ⓘ ${esc(b.aviso)}</div>`;
   return `<div class="grid g-kpi">${b.kpis.map(k => kpiRA(...k)).join('')}</div>`
     + b.linhas.map(r => r.length === 1 ? grafHTML(r[0]) : `<div class="ra-g${r.length}">${r.map(grafHTML).join('')}</div>`).join('')
     + (b.texto ? `<div class="ra-texto">${b.texto}</div>` : '');
@@ -11385,7 +11457,7 @@ async function pdfRA(D, ano) {
       pdfQuebra(desc || '', slot - 6, 6.5).slice(0, 2).forEach((t, k) => txt(cx, base + 20 + k * 7.5, t, { tam:6.5, al:'c', cor:MUTED, w:slot - 4 })); });
   };
   const graf = (x, y, w, h, g) => g.t === 'col' ? colunas(x, y, w, h, g) : g.t === 'hbar' ? barras(x, y, w, h, g) : g.t === 'sku' ? skuCols(x, y, w, h, g) : empilhado(x, y, w, h, g);
-  const fonteTxt = k => { const p = D[k].plan; if (!p && k === 'amostras') return 'Fonte: sem planilha enviada'; return p ? `Fonte: planilha ${p.arquivo || ''} (${fmtN(p.total_linhas || (p.linhas || []).length)} linhas, enviada em ${fmtDH(p.enviado_em)})` : 'Fonte: dados do sistema'; };
+  const fonteTxt = k => { const p = D[k].plan; if (!p && k === 'amostras') return 'Fonte: sem planilha enviada'; if (D[k].desde) return `Fonte: sistema a partir de ${D[k].desde} (Pós-venda › Devoluções de clientes)`; return p ? `Fonte: planilha ${p.arquivo || ''} (${fmtN(p.total_linhas || (p.linhas || []).length)} linhas, enviada em ${fmtDH(p.enviado_em)})` : 'Fonte: dados do sistema'; };
 
   // página 1: resumo do ano
   let y = novaPagina('Resumo do ano');
@@ -11401,6 +11473,7 @@ async function pdfRA(D, ano) {
 
   // uma página por parte
   for (const [k, , nome, sub] of SEC_RA) {
+    if (blocosRA(k, D[k].linhas, ano).semPagina) continue;   // devoluções antes de 2027: fica só a linha na tabela do resumo
     y = novaPagina(nome);
     txt(M, y + 4, `${nome} · ${ano}`, { tam:13, b:true, cor:AZUL }); txt(M, y + 16, sub, { tam:8, cor:MUTED });
     txt(PW - M, y + 4, fonteTxt(k), { tam:7.5, al:'d', cor:MUTED, w:LW * 0.5 }); y += 24;
@@ -11453,21 +11526,21 @@ function resumoRA(D, ano) {   // os números do alto (tela e PDF)
   const L = k => D[k].linhas, desc = ['custo_produto', 'custo_ambiental', 'mao_obra'].reduce((s, k) => s + somaRA(L('descarte'), k), 0);
   return [['Quantidade que chegou', fmtN(somaRA(L('chegadas'), 'unidades')), `unidades · ${fmtN(distRA(L('chegadas'), 'processo'))} processo(s)`, 'pos'], ['Horas da qualidade', hRA(somaRA(L('horas'), 'horas')), 'atividades no ano', 'warn'],
     ['Aferidos', fmtN(somaRA(L('afericao'), 'quantidade')), brl(somaRA(L('afericao'), 'custo_gru')) + ' em GRU', ''], ['Custo de descarte', brl(desc), `${fmtN(L('descarte').filter(x => !x.soLeva).length)} item(ns)`, 'err'],
-    ['Retrabalhos', fmtN(nProcRA(L('retrabalho'))), `${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo !== 'Transporte')))} importação · ${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo === 'Transporte')))} transporte`, ''], ['RNCs', fmtN(L('nc').filter(x => x.tipo === 'RNC').length), `${fmtN(L('nc').filter(x => x.tipo === 'Ocorrência').length)} ocorrência(s)`, ''], ['Pedidos de amostra', fmtN(pedidosRA(L('amostras')).length), `${fmtN(somaRA(L('amostras').filter(x => !cancRA(x)), 'unidades'))} un. · ${hRA(somaRA(pedidosRA(L('amostras')), 'horas'))}`, '']];
+    ['Retrabalhos', fmtN(nProcRA(L('retrabalho'))), `${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo !== 'Transporte')))} importação · ${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo === 'Transporte')))} transporte`, ''], ['RNCs', fmtN(L('nc').filter(x => x.tipo === 'RNC').length), `${fmtN(L('nc').filter(x => x.tipo === 'Ocorrência').length)} ocorrência(s)`, ''], ['Pedidos de amostra', fmtN(pedidosRA(L('amostras')).length), `${fmtN(somaRA(L('amostras').filter(x => !cancRA(x)), 'unidades'))} un. · ${hRA(somaRA(pedidosRA(L('amostras')), 'horas'))}`, ''], ['Reclamações', fmtN(L('reclamacoes').length), [`${fmtN(L('reclamacoes').filter(x => x.resultado === 'Procedente').length)} procedente(s)`, `${fmtN(L('tecnovigilancia').length)} tecnovigilância`].concat(L('devolucoes').length ? [`${fmtN(L('devolucoes').length)} devolução(ões)`] : []).join(' · '), '']];
 }
 async function pRelAnual() {
   const f = S.ra; $('view').innerHTML = '<div class="page"><div class="card vazio">Montando o relatório...</div></div>';
-  await Promise.all([carregarRA(f.ano), S.retDias ? null : carregarRetDias()]); if (S.pagina !== 'relanual') return;
+  await Promise.all([carregarRA(f.ano), S.retDias ? null : carregarRetDias(), S.devs ? null : carregarDev(true)]); if (S.pagina !== 'relanual') return;
   soltarFoco();
   const D = dadosRA(f.ano), ed = pode('relanual', 'editar') && S.sqlRA !== false, anoAtual = new Date().getFullYear();
   const anos = [...new Set([...Array.from({ length:4 }, (_, i) => String(anoAtual - i)), f.ano])].sort().reverse();
-  const fonte = k => { const p = D[k].plan; return p ? `<span class="ra-fonte plan" title="${esc(p.arquivo || '')}">📄 Planilha · ${fmtN(p.total_linhas || (p.linhas || []).length)} linha(s) · ${fmtDH(p.enviado_em)}${ed ? ` <button class="btn-link ra-noprint" data-rem="${k}">${k === 'amostras' ? 'tirar a planilha' : 'usar os dados do sistema'}</button>` : ''}</span>` : k === 'amostras' ? '<span class="ra-fonte plan">📄 Suba a planilha dos pedidos de amostra</span>' : '<span class="ra-fonte sis">🖥️ Dados do sistema</span>'; };
+  const fonte = k => { const p = D[k].plan; return p ? `<span class="ra-fonte plan" title="${esc(p.arquivo || '')}">📄 Planilha · ${fmtN(p.total_linhas || (p.linhas || []).length)} linha(s) · ${fmtDH(p.enviado_em)}${ed ? ` <button class="btn-link ra-noprint" data-rem="${k}">${k === 'amostras' ? 'tirar a planilha' : 'usar os dados do sistema'}</button>` : ''}</span>` : k === 'amostras' ? '<span class="ra-fonte plan">📄 Suba a planilha dos pedidos de amostra</span>' : D[k].desde ? `<span class="ra-fonte sis">🖥️ Sistema a partir de ${D[k].desde}</span>` : '<span class="ra-fonte sis">🖥️ Dados do sistema</span>'; };
   $('view').innerHTML = `<div class="page ra-page">
     ${S.sqlRA === false ? `<div class="aviso ra-noprint">O banco ainda não tem a tabela do relatório anual (versão 3.17): rode a seção 29 do supabase_sgq.sql para subir as planilhas. Enquanto isso, o relatório mostra os dados do sistema.</div>` : ''}
     <div class="dg-top"><div class="ra-cab"><h2>Relatório anual da Qualidade · ${esc(f.ano)}</h2><span class="peq">Cada parte usa a planilha enviada para ${esc(f.ano)}; sem planilha, os dados do sistema.</span></div>
       <div class="linha ra-noprint" style="align-items:center"><select id="raAno">${anos.map(a => `<option ${a === f.ano ? 'selected' : ''}>${a}</option>`).join('')}</select>
         ${ed ? '<button class="btn" id="raUp">⬆ Subir planilha</button>' : ''}<button class="btn-exp" id="raMod">📄 Modelo das planilhas</button><button class="btn-exp" id="raXls">Exportar Excel</button><button class="btn-exp" id="raPdf">📄 Baixar PDF</button><button class="btn-exp" id="raPrint">🖨 Imprimir</button></div></div>
-    <div class="grid g-kpi">${resumoRA(D, f.ano).map(([r, v, d, c], i) => kpiRA(['📦', '⏱️', '📏', '🗑️', '🔧', '⚠️', '📤'][i] + ' ' + r, v, d, c)).join('')}</div>
+    <div class="grid g-kpi">${resumoRA(D, f.ano).map(([r, v, d, c], i) => kpiRA(['📦', '⏱️', '📏', '🗑️', '🔧', '⚠️', '📤', '💬'][i] + ' ' + r, v, d, c)).join('')}</div>
     ${SEC_RA.map(([k, ico, nome, sub]) => `<section class="card ra-sec" data-sec="${k}"><div class="ra-sec-cab"><div><h3>${ico} ${nome} · ${esc(f.ano)}</h3><span class="peq">${sub}</span></div>${fonte(k)}</div>${corpoRA(k, D[k].linhas, f.ano)}</section>`).join('')}</div>`;
   $('raAno').onchange = () => { S.ra.ano = $('raAno').value; pRelAnual(); };
   $('raMod').onclick = modeloRA; $('raXls').onclick = () => exportarRA(D, f.ano);
@@ -11515,13 +11588,13 @@ function subirRA(ano) {
         if (p) await db(sb.from('sgq_rel_anual').update(d).eq('id', p.id)); else await db(sb.from('sgq_rel_anual').insert(d)); }
       logar('Relatório anual', `${ano}: planilha ${arq} · ${grupos.map(x => `${SEC_RA.find(s => s[0] === x.sec)[2]} (${x.linhas.length})`).join(', ')}`);
       fecharModal(); toast(`Planilha gravada para ${ano}: ${grupos.length} parte(s).`, 'ok'); pRelAnual();
-    } catch (e) { $('raOk').disabled = false; toast(/secao_check|check constraint/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 30 do supabase_sgq.sql (ou o script inteiro de novo) para subir a planilha das amostras.' : /sgq_rel_anual/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 29 do supabase_sgq.sql para subir as planilhas do relatório anual.' : erroMsg(e), 'erro'); }
+    } catch (e) { $('raOk').disabled = false; toast(/secao_check|check constraint/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 31 do supabase_sgq.sql (ou o script inteiro de novo) para subir as planilhas de amostras, reclamações, tecnovigilância e devoluções.' : /sgq_rel_anual/.test(erroMsg(e) + (e?.message || '')) ? 'Rode a seção 29 do supabase_sgq.sql para subir as planilhas do relatório anual.' : erroMsg(e), 'erro'); }
   };
 }
 function exportarRA(D, ano) {
-  const wb = XLSX.utils.book_new(), tot = k => somaRA(D[k].linhas, k === 'chegadas' || k === 'amostras' ? 'unidades' : k === 'horas' ? 'horas' : 'quantidade');
+  const wb = XLSX.utils.book_new(), tot = k => ['reclamacoes', 'tecnovigilancia', 'devolucoes'].includes(k) ? D[k].linhas.length : somaRA(D[k].linhas, k === 'chegadas' || k === 'amostras' ? 'unidades' : k === 'horas' ? 'horas' : 'quantidade');
   folha(wb, 'Resumo', ['PARTE', 'FONTE', 'LINHAS', 'TOTAL PRINCIPAL'], SEC_RA.map(([k, , nome]) => [nome, D[k].plan ? `Planilha (${D[k].plan.arquivo || ''})` : 'Sistema', D[k].linhas.length, Math.round(tot(k) * 100) / 100]), [34, 50, 10, 18]);
-  SEC_RA.forEach(([k, , nome]) => folha(wb, nome.slice(0, 31), COLS_RA[k].map(c => c[1]), D[k].linhas.map(r => COLS_RA[k].map(([c, , , t]) => t === 'd' ? (r[c] ? fmtData(r[c]) : '') : t === 'h' ? Math.round((r[c] || 0) * 100) / 100 : r[c] ?? '')), COLS_RA[k].map(c => Math.max(12, c[1].length + 2))));
+  SEC_RA.forEach(([k, , nome]) => folha(wb, nome.slice(0, 31), COLS_RA[k].map(c => c[1]), D[k].linhas.map(r => COLS_RA[k].map(([c, , , t]) => t === 'd' || t === 'dx' ? (r[c] ? fmtData(r[c]) : '') : t === 'h' ? Math.round((r[c] || 0) * 100) / 100 : r[c] ?? '')), COLS_RA[k].map(c => Math.max(12, c[1].length + 2))));
   XLSX.writeFile(wb, `Relatorio_anual_${ano}_${dataArq()}.xlsx`); logar('Relatório anual', `Exportou o relatório anual ${ano}`);
 }
 
