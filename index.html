@@ -599,6 +599,7 @@ window.SGQ_CONFIG = {
   .pilha{display:flex; height:26px; border-radius:6px; overflow:hidden; gap:2px; background:#fff;}
   .pilha>div{display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; font-weight:700; min-width:0; overflow:hidden; white-space:nowrap;}
   .col-ch svg{width:100%; height:auto; display:block;}
+  .combo-svg{width:100%; height:auto; display:block;} .cb-hit{fill:transparent;} .cb-hit:hover{fill:rgba(45,85,176,.07);}
   .ficha-top{display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; margin-bottom:12px;}
   .ficha-top h3{margin:0; font-size:19px;}
   .ficha-box{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:12px;}
@@ -1312,7 +1313,7 @@ const PAGINAS = {
   fornpainel: { ico:'📈', nome:'Dashboard',       titulo:'Fornecedores · Dashboard', sub:'Índice médio, classificação, ranking e média por critério' },
   fornlista:  { ico:'🏭', nome:'Fabricantes e fornecedores', titulo:'Fabricantes e fornecedores', sub:'Cadastro único: homologação, risco, índice de desempenho e produtos' },
   fornaval:   { ico:'📝', nome:'Avaliações',      titulo:'Avaliações',           sub:'Avaliação automática por período, com pesos da especificação' },
-  fornocor:   { ico:'📝', nome:'Ocorrências e NCs', titulo:'Ocorrências e NCs por fornecedor', sub:'RNC, avarias, ocorrências, reclamações e entregas atrasadas de cada fornecedor' },
+  fornocor:   { ico:'📝', nome:'Ocorrências e NCs', titulo:'Ocorrências e NCs por fornecedor', sub:'Por período: RNC, avarias, ocorrências, retrabalhos e reclamações de cada fornecedor' },
   transp:     { ico:'🚚', nome:'Transportadoras', titulo:'Transportadoras', sub:'Cadastro e avaliação: avarias a cada 100 volumes, ressalvas no CT-e, retrabalho e custo, com meta' },
   fornrel:    { ico:'📑', nome:'Relatórios',      titulo:'Relatórios gerenciais', sub:'Scorecard, avaliações e auditorias em Excel' },
   regpainel:  { ico:'📈', nome:'Dashboard',       titulo:'Regulatórios · Dashboard', sub:'Vencimentos, alertas automáticos, amostras e ensaios' },
@@ -1420,6 +1421,74 @@ function colunasSVG(vals, rotulos, fmt = fmtN, unidade = '', marcar = -1) {
     if (v) s += `<text x="${cx}" y="${y - 7}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2431">${fmt(v)}</text>`;
     s += `<text x="${cx}" y="${H - 9}" text-anchor="middle" font-size="12" fill="#5b6b82">${esc(rotulos[i])}</text></g>`;
   });
+  return s + '</svg>';
+}
+// Gráfico do mês a mês com colunas lado a lado (Processos, SKU, Lotes, Laudos) e a linha das horas no eixo da direita.
+// series: [{ nome, cor, vals[12] }] · linha: { nome, cor, vals[12], fmt, fmtEixo } · o: { fmt, eixo, marcar, rotulos }
+const CORES_COMBO = ['#2d55b0', '#e563a5', '#25804a', '#8a5bd6'], COR_LINHA_COMBO = '#ee8526';
+function passoEixo(max, n = 4, inteiro = false) {   // passo "redondo" do eixo (1, 2, 2,5, 5, 10 × 10ⁿ) para n divisões
+  const v = Math.max(Number(max) || 0, inteiro ? 1 : 0.1) / n, p = Math.pow(10, Math.floor(Math.log10(v))), r = v / p;
+  const passo = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 && !(inteiro && p === 1) ? 2.5 : r <= 5 ? 5 : 10) * p;
+  return inteiro ? Math.max(1, Math.round(passo)) : passo;
+}
+function escalaCombo(maxB, maxL) {   // 4 a 6 divisões: a que deixa o eixo das colunas mais justo; o das horas usa as mesmas linhas
+  let n = 4, pB = passoEixo(maxB, 4, true);
+  [5, 6].forEach(k => { const p = passoEixo(maxB, k, true); if (p * k < pB * n) { n = k; pB = p; } });
+  return { n, pB, maxB:pB * n, pL:passoEixo(maxL, n), maxL:passoEixo(maxL, n) * n };
+}
+function curvaSuave(pts) {   // curva que passa pelos pontos sem "passar do valor" entre eles (cúbica monotônica); devolve os trechos [p0, c1, c2, p1]
+  const n = pts.length, d = [], m = []; if (n < 2) return [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (!d[i]) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], q = a * a + b * b; if (q > 9) { const t = 3 / Math.sqrt(q); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+  return pts.slice(0, -1).map((p, i) => { const q = pts[i + 1], dx = (q[0] - p[0]) / 3; return [p, [p[0] + dx, p[1] + m[i] * dx], [q[0] - dx, q[1] - m[i + 1] * dx], q]; });
+}
+function comboMesSVG(series, linha, o = {}) {
+  const rot = o.rotulos || MESES_C, n = rot.length, fmt = o.fmt || fmtN, lf = linha?.fmt || fmt1, lfe = linha?.fmtEixo || lf, num = v => Number(v) || 0;
+  const W = 1200, H = 410, T = 66, B = 30, L = 52, R = linha ? 62 : 16, ph = H - T - B, base = T + ph, cw = (W - L - R) / n;
+  const ns = series.length, gap = 2, bw = Math.min(22, (cw * 0.86 - gap * (ns - 1)) / ns), gw = ns * bw + (ns - 1) * gap;
+  const { n:nd, pB, maxB, pL, maxL } = escalaCombo(Math.max(0, ...series.flatMap(x => x.vals.map(num))), linha ? Math.max(0, ...linha.vals.map(num)) : 1);
+  const yB = v => base - num(v) / maxB * ph, yL = v => base - num(v) / maxL * ph, larg = (t, fs) => String(t).length * fs * 0.6;
+  const temMes = i => series.some(x => num(x.vals[i]) > 0) || !!(linha && num(linha.vals[i]) > 0);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" class="combo-svg" aria-label="${esc(o.titulo || 'Mês a mês')}">`;
+  if (o.marcar >= 0) s += `<rect x="${L + cw * o.marcar}" y="${T - 10}" width="${cw}" height="${ph + 10}" fill="#eef3fb"/>`;
+  for (let k = 0; k <= nd; k++) { const y = base - k / nd * ph;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${k ? '#edf1f6' : '#c4cedb'}"/><text x="${L - 7}" y="${y + 4}" text-anchor="end" font-size="11" fill="#7a889c">${fmt(pB * k)}</text>`;
+    if (linha) s += `<text x="${W - R + 7}" y="${y + 4}" font-size="11" fill="#7a889c">${lfe(pL * k)}</text>`; }
+  s += `<text transform="translate(14 ${T + ph / 2}) rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5b6b82">${esc(o.eixo || 'Quantidade')}</text>`;
+  if (linha) s += `<text transform="translate(${W - 12} ${T + ph / 2}) rotate(90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5b6b82">${esc(linha.nome)}</text>`;
+  const itens = [...series.map(x => [x.nome, x.cor, 'b']), ...(linha ? [[linha.nome, linha.cor, 'l']] : [])], lw = itens.map(([nm, , t]) => (t === 'l' ? 27 : 17) + larg(nm, 12.5) + 24);
+  let lx = (W - lw.reduce((a, b) => a + b, 0) + 24) / 2;
+  itens.forEach(([nm, cor, t], i) => { s += t === 'l' ? `<line x1="${lx}" x2="${lx + 21}" y1="20" y2="20" stroke="${cor}" stroke-width="2.5"/><circle cx="${lx + 10.5}" cy="20" r="4.5" fill="${cor}" stroke="#fff" stroke-width="1.5"/>` : `<rect x="${lx}" y="14" width="12" height="12" rx="3" fill="${cor}"/>`;
+    s += `<text x="${lx + (t === 'l' ? 27 : 17)}" y="24.5" font-size="12.5" fill="#3b4a60">${esc(nm)}</text>`; lx += lw[i]; });
+  const ocupado = [], bate = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3];
+  let rotulos = '';
+  for (let i = 0; i < n; i++) {
+    const x0 = L + cw * i + (cw - gw) / 2, cx = L + cw * i + cw / 2, oc = [];
+    series.forEach((se, k) => { const v = num(se.vals[i]); if (!v) return; const x = x0 + k * (bw + gap), y = yB(v), r = Math.min(3.5, bw / 2, base - y);
+      s += `<path d="M${x.toFixed(1)},${base}V${(y + r).toFixed(1)}Q${x.toFixed(1)},${y.toFixed(1)} ${(x + r).toFixed(1)},${y.toFixed(1)}H${(x + bw - r).toFixed(1)}Q${(x + bw).toFixed(1)},${y.toFixed(1)} ${(x + bw).toFixed(1)},${(y + r).toFixed(1)}V${base}Z" fill="${se.cor}"/>`;
+      const t = fmt(v), w = larg(t, 10.5), cxb = x + bw / 2; let ty = y - 4;
+      for (let g = 0; g < 5; g++) { const cx0 = [cxb - w / 2 - 1, cxb + w / 2 + 1, ty - 10, ty + 2], hit = oc.filter(c => bate(c, cx0)); if (!hit.length) break; ty = Math.min(...hit.map(c => c[2])) - 2; }
+      oc.push([cxb - w / 2 - 1, cxb + w / 2 + 1, ty - 10, ty + 2]);
+      rotulos += `<text x="${cxb.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1b2431" stroke="#fff" stroke-width="3" paint-order="stroke">${t}</text>`; });
+    ocupado.push(oc);
+    s += `<text x="${cx}" y="${H - 9}" text-anchor="middle" font-size="12" fill="#5b6b82">${esc(rot[i])}</text>`;
+  }
+  let pilulas = '';
+  if (linha) {
+    const pts = linha.vals.map((v, i) => temMes(i) && v != null ? [L + cw * i + cw / 2, yL(v), num(v), i] : null), trechos = [];
+    let seg = []; pts.forEach(p => { if (p) seg.push(p); else { trechos.push(seg); seg = []; } }); trechos.push(seg);
+    const d = trechos.filter(t => t.length > 1).map(t => curvaSuave(t).map((c, k) => `${k ? '' : `M${c[0][0].toFixed(1)},${c[0][1].toFixed(1)}`}C${c[1][0].toFixed(1)},${c[1][1].toFixed(1)} ${c[2][0].toFixed(1)},${c[2][1].toFixed(1)} ${c[3][0].toFixed(1)},${c[3][1].toFixed(1)}`).join('')).join('');
+    if (d) s += `<path d="${d}" fill="none" stroke="${linha.cor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pts.forEach(p => { if (!p) return; s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${linha.cor}" stroke="#fff" stroke-width="2"/>`; if (!p[2]) return;
+      const t = lf(p[2]), w = larg(t, 10.5) + 12, hh = 17, cima = [p[0] - w / 2, p[0] + w / 2, p[1] - 9 - hh, p[1] - 9], baixo = [p[0] - w / 2, p[0] + w / 2, p[1] + 9, p[1] + 9 + hh];
+      const livre = c => !ocupado[p[3]].some(b => bate(b, c)), okC = livre(cima) && cima[2] > 32, okB = livre(baixo) && baixo[3] < base - 2, cx0 = okC ? cima : okB ? baixo : cima[2] > 32 ? cima : baixo;
+      pilulas += `<rect x="${cx0[0].toFixed(1)}" y="${cx0[2].toFixed(1)}" width="${w.toFixed(1)}" height="${hh}" rx="8.5" fill="#fff" stroke="${linha.cor}" stroke-width="1.3"/><text x="${p[0].toFixed(1)}" y="${(cx0[2] + 12.3).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b2431">${t}</text>`; });
+  }
+  s += rotulos + pilulas;
+  for (let i = 0; i < n; i++) s += `<rect class="cb-hit" x="${(L + cw * i).toFixed(1)}" y="${T - 10}" width="${cw.toFixed(1)}" height="${ph + 10}"><title>${esc(rot[i])}: ${series.map(x => `${x.nome} ${fmt(num(x.vals[i]))}`).join(' · ')}${linha ? ` · ${linha.nome} ${lf(num(linha.vals[i]))}` : ''}</title></rect>`;
   return s + '</svg>';
 }
 // Pareto: barras em ordem decrescente na escala do total (a 1ª barra encosta na linha), linha do % acumulado e a linha de 80%.
@@ -2554,11 +2623,13 @@ function ligarSku(prefixo) {   // ao escolher o SKU, descrição e fabricante v�
 /* =====================================================================
    INÍCIO · DASHBOARD DA QUALIDADE
    ===================================================================== */
-function indicadoresImportacao(ano, mes) {   // processo = 1 e laudo = 1 por PO; lote aprovado+reprovado conta uma vez; SKU distinto
+// laudos do processo: a quantidade gravada ao subir o histórico (1 por lote ou 1 para o processo); senão os nºs informados na liberação; sem nada, 1
+const laudosPO = p => Number(p.inspecao?.laudos) > 0 ? Number(p.inspecao.laudos) : String(p.laudo || '').split(/[,;\n]/).filter(x => x.trim()).length || 1;
+function indicadoresImportacao(ano, mes) {   // processo = 1 por PO; laudos pelo laudosPO; lote aprovado+reprovado conta uma vez; SKU distinto
   const pos = S.pos.filter(p => p.etapa === 'liberado' && noPeriodo(dataFinPO(p), ano, mes)), ids = new Set(pos.map(p => p.id));
   const its = S.itens.filter(i => ids.has(i.po_id));
   const lotes = new Set(its.map(i => i.item_pai || i.id));   // a parte reprovada de um item dividido conta junto com a aprovada
-  return { processos:pos.length, laudos:pos.length, skus:new Set(its.map(i => norm(i.sku))).size, lotes:lotes.size,
+  return { processos:pos.length, laudos:pos.reduce((s, p) => s + laudosPO(p), 0), skus:new Set(its.map(i => norm(i.sku))).size, lotes:lotes.size,
     horas:pos.reduce((s, p) => s + Number(p.horas || 0), 0), reprovados:its.filter(i => i.resultado === 'reprovado').length };
 }
 function pHome() {
@@ -5238,7 +5309,7 @@ function importarEsf() {
    reclamações, retrabalho, entregas, certificações e auditorias.
    ===================================================================== */
 Object.assign(S, { fAvals:[], fParam:null, fornErro:null,
-  fl:{ busca:'', homol:'', classe:'' }, fper:{ ano:String(new Date().getFullYear()), per:'Anual' }, fnc:{ forn:'', busca:'', tipo:'todos' }, faud:{ filtro:'todas' }, facf:{ filtro:'abertas', forn:'' } });
+  fl:{ busca:'', homol:'', classe:'' }, fper:{ ano:String(new Date().getFullYear()), per:'Anual' }, fnc:{ forn:'', busca:'', tipo:'todos', per:'semana', de:'', ate:'' }, faud:{ filtro:'todas' }, facf:{ filtro:'abertas', forn:'' } });
 const CRITERIOS = [
   { k:'nc',   nome:'Não conformidades', peso:30, auto:true }, { k:'rec', nome:'Reclamações', peso:20, auto:true }, { k:'ret', nome:'Retrabalhos', peso:15, auto:true },
   { k:'horas', nome:'Horas impactadas', peso:5, auto:true }, { k:'prazo', nome:'Entregas no prazo', peso:10, auto:true }, { k:'com', nome:'Atendimento comercial', peso:5, auto:false },
@@ -5501,28 +5572,76 @@ function editarParam() {
   };
 }
 
-/* ---------- Ocorrências e Não conformidades por fornecedor ---------- */
-function pFornRegistros() {
-  const f = S.fnc, b = norm(f.busca), forn = f.forn ? fornPorId(Number(f.forn)) : null, tipo = f.tipo || 'todos', de = nome => !!nome && (!forn || eDo(forn, nome));
-  const regs = S.regs.filter(r => r.fabricante && de(r.fabricante) && (tipo === 'todos' || (tipo === 'nc' ? r.tipo !== 'ocorrencia' : tipo === 'ocor' && r.tipo === 'ocorrencia')));
-  const recs = ['todos', 'rec'].includes(tipo) ? S.recs.filter(r => de(r.fabricante)) : [];
-  const atrasos = ['todos', 'prazo'].includes(tipo) ? S.pos.filter(p => p.previsao && chegadaPO(p) && chegadaPO(p) <= hojeISO() && diasEntre(p.previsao, chegadaPO(p)) > Number(S.fParam?.tol_prazo || 0) && de(p.fornecedor)) : [];
-  const ev = [...regs.map(r => ({ d:r.data, tipo:rotReg(r), forn:r.fabricante, txt:`${r.sku || ''} lote ${r.lote || '—'} · ${r.problema || ''}`,
-      st:tagReg(r.status) + (causadorDe(r) !== 'Fornecedor' ? ` <span class="tag t-pend" title="Quem causou: ${esc(causadorDe(r) || 'não definido')}. Não entra na avaliação do fornecedor.">não conta · ${esc(causadorDe(r) || 'sem causador')}</span>` : ''), on:`abrirRegistro(${r.id})` })),
-    ...recs.map(r => ({ d:r.data_abertura, tipo:`Reclamação Nº ${tk(r.numero)}`, forn:r.fabricante, txt:`${r.codigo || ''} ${r.produto || ''} · ${r.queixa || ''}`, st:`${tagStatus(r.status)}${resultadoDe(r) ? ' ' + esc(resultadoDe(r)) : ''}`, on:pode('rec.lista') ? `abrirFicha(${r.id})` : '' })),
-    ...atrasos.map(p => ({ d:chegadaPO(p), tipo:'Entrega atrasada', forn:p.fornecedor, txt:`PO ${p.po}: previsão ${fmtData(p.previsao)}, chegou ${fmtData(chegadaPO(p))} (+${diasEntre(p.previsao, chegadaPO(p))} d)`, st:'', on:`verPO(${p.id})` }))]
+/* ---------- Ocorrências e Não conformidades por fornecedor (3.32: por período, com quadro por fornecedor e resumo para copiar) ---------- */
+const PER_FNC = [['semana', 'Esta semana'], ['semana_ant', 'Semana passada'], ['mes', 'Este mês'], ['mes_ant', 'Mês passado'], ['ano', 'Este ano'], ['tudo', 'Tudo'], ['periodo', 'Período...']];
+function periodoFnc(f) {   // [início, fim] em ISO ('' = sem limite); a semana vai de segunda a domingo
+  const h = hojeISO(), seg = segundaDe(h), [a, m] = h.split('-').map(Number), fimMes = (y, mm) => new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10), ant = m === 1 ? [a - 1, 12] : [a, m - 1];
+  return { semana:[seg, maisDias(seg, 6)], semana_ant:[maisDias(seg, -7), maisDias(seg, -1)], mes:[`${a}-${pad(m)}-01`, fimMes(a, m)], mes_ant:[`${ant[0]}-${pad(ant[1])}-01`, fimMes(ant[0], ant[1])],
+    ano:[`${a}-01-01`, `${a}-12-31`], tudo:['', ''], periodo:[f.de || '', f.ate || ''] }[f.per || 'semana'] || ['', ''];
+}
+function eventosFnc() {   // RNC, avarias, ocorrências, retrabalhos e reclamações ligados ao fornecedor (campo Fabricante), no período
+  const f = S.fnc, [ini, fim] = periodoFnc(f), b = norm(f.busca), forn = f.forn ? fornPorId(Number(f.forn)) : null, tipo = f.tipo || 'todos';
+  const noPer = d => { const x = String(d || '').slice(0, 10); return !!x && (!ini || x >= ini) && (!fim || x <= fim); }, de = nome => !!nome && (!forn || eDo(forn, nome));
+  const regs = S.regs.filter(r => r.fabricante && de(r.fabricante) && noPer(r.data) && (tipo === 'todos' || (tipo === 'nc' ? r.tipo !== 'ocorrencia' : tipo === 'ocor' && r.tipo === 'ocorrencia')));
+  const rets = ['todos', 'ret'].includes(tipo) ? (S.rets || []).map(t => ({ t, r:regPorId(t.registro_id) })).filter(({ t, r }) => r?.fabricante && de(r.fabricante) && noPer(t.data_inicio || t.criado_em)) : [];
+  const recs = ['todos', 'rec'].includes(tipo) ? S.recs.filter(r => de(r.fabricante) && noPer(r.data_abertura)) : [];
+  const naoConta = c => c !== 'Fornecedor' ? ` <span class="tag t-pend" title="Quem causou: ${esc(c || 'não definido')}. Não conta para o fornecedor.">não conta · ${esc(c || 'sem causador')}</span>` : '';
+  const ev = [...regs.map(r => ({ d:r.data, k:r.tipo === 'ocorrencia' ? 'ocor' : r.tipo === 'avaria' ? 'avaria' : 'rnc', tipo:rotReg(r), forn:r.fabricante, conta:causadorDe(r) === 'Fornecedor',
+      txt:`${r.sku || ''} lote ${r.lote || '—'} · ${r.problema || ''}`, st:tagReg(r.status) + naoConta(causadorDe(r)), on:`abrirRegistro(${r.id})` })),
+    ...rets.map(({ t, r }) => ({ d:t.data_inicio || String(t.criado_em).slice(0, 10), k:'ret', tipo:`Retrabalho ${cod('retrabalho', t.numero)}`, forn:r.fabricante, conta:causadorRet(t) === 'Fornecedor', h:Number(t.horas || 0),
+      txt:`${t.sku || r.sku || ''} lote ${t.lote || r.lote || '—'} · ${t.atividade || ''}${t.horas ? ` · ${fmt1(t.horas)} h` : ''} (de ${cod(r.tipo, r.numero)})`, st:`<span class="tag ${t.status === 'Concluído' ? 't-ok' : 't-rec'}">${esc(t.status)}</span>` + naoConta(causadorRet(t)), on:`abrirRetrabalho(${t.id})` })),
+    ...recs.map(r => ({ d:r.data_abertura, k:'rec', tipo:`Reclamação Nº ${tk(r.numero)}`, forn:r.fabricante, conta:true, proc:resultadoDe(r) === 'Procedente',
+      txt:`${r.codigo || ''} ${r.produto || ''} · ${r.queixa || ''}`, st:`${tagStatus(r.status)}${resultadoDe(r) ? ' ' + esc(resultadoDe(r)) : ''}`, on:pode('rec.lista') ? `abrirFicha(${r.id})` : '' }))]
     .filter(e => !b || norm(`${e.tipo} ${e.forn} ${e.txt}`).includes(b)).sort((x, y) => String(y.d).localeCompare(String(x.d)));
-  const T = [['todos','Tudo'],['nc','RNC e avarias'],['ocor','Ocorrências'],['rec','Reclamações'],['prazo','Entregas atrasadas']], ed = pode('nc.rnc', 'editar');
+  return { ev, ini, fim };
+}
+function quadroFnc(ev) {   // por fornecedor, só o que o fornecedor causou
+  const m = new Map();
+  ev.filter(e => e.conta).forEach(e => { const k = norm(e.forn), g = m.get(k) || { nome:e.forn, rnc:0, avaria:0, ocor:0, ret:0, h:0, rec:0, proc:0 }; g[e.k]++; if (e.k === 'ret') g.h += e.h || 0; if (e.proc) g.proc++; m.set(k, g); });
+  const ano = String(new Date().getFullYear());
+  return [...m.values()].map(g => { const fb = S.fabs.find(x => norm(x.nome) === norm(g.nome)), ix = fb ? indiceAtual(fb) : { indice:avaliarForn({ id:-1, nome:g.nome }, `${ano}-01-01`, hojeISO()).indice, fonte:'cálculo automático do ano' };
+    return { ...g, tot:g.rnc + g.avaria + g.ocor + g.ret + g.rec, indice:ix.indice, fonteIx:ix.fonte }; }).sort((a, b) => b.tot - a.tot || a.nome.localeCompare(b.nome));
+}
+const perTxtFnc = (ini, fim) => !ini && !fim ? 'todo o período' : `${ini ? fmtData(ini) : '…'} a ${fim ? fmtData(fim) : '…'}`;
+function textoFnc(q, ev, ini, fim) {   // resumo para colar no e-mail
+  const parte = (n, um, varios) => n ? `${n} ${n === 1 ? um : varios}` : '';
+  const linha = g => [parte(g.rnc, 'RNC', 'RNCs'), parte(g.avaria, 'avaria', 'avarias'), parte(g.ocor, 'ocorrência', 'ocorrências'), g.ret ? `${parte(g.ret, 'retrabalho', 'retrabalhos')}${g.h ? ` (${fmt1(g.h)} h)` : ''}` : '', g.rec ? `${parte(g.rec, 'reclamação', 'reclamações')}${g.proc ? ` (${g.proc} procedente${g.proc > 1 ? 's' : ''})` : ''}` : ''].filter(Boolean).join(' · ');
+  const det = ev.filter(e => e.conta).slice().reverse();
+  const ixTxt = g => g.indice == null ? '' : ` (índice ${fmt1(g.indice)}% · ${classe(g.indice)[1]})`;
+  return `Fornecedores com problema · ${perTxtFnc(ini, fim)}\n\n${q.length ? q.map(g => `• ${g.nome}${ixTxt(g)}: ${linha(g)}`).join('\n') : 'Nenhum problema de fornecedor no período.'}${det.length ? `\n\nDetalhes:\n${det.map(e => `${fmtData(e.d)} · ${e.forn} · ${e.tipo} · ${e.txt.replace(/\s+/g, ' ').trim()}`).join('\n')}` : ''}`;
+}
+function pFornRegistros() {
+  const f = S.fnc, tipo = f.tipo || 'todos', { ev, ini, fim } = eventosFnc(), q = quadroFnc(ev), fora = ev.filter(e => !e.conta).length, ed = pode('nc.rnc', 'editar');
+  const T = [['todos', 'Tudo'], ['nc', 'RNC e avarias'], ['ocor', 'Ocorrências'], ['ret', 'Retrabalhos'], ['rec', 'Reclamações']], soma = k => q.reduce((s, g) => s + g[k], 0);
   $('view').innerHTML = `<div class="page">${avisoForn()}<div class="hist-card"><div class="hist-tit">📝 Ocorrências e NCs por fornecedor</div>
-    <div class="chips" id="fnT">${T.map(([x, n]) => `<button class="chip ${tipo === x ? 'ativo' : ''}" data-t="${x}">${n}</button>`).join('')}</div>
+    <div class="chips" id="fnPer">${PER_FNC.map(([x, n]) => `<button class="chip ${(f.per || 'semana') === x ? 'ativo' : ''}" data-p="${x}">${n}</button>`).join('')}</div>
+    ${f.per === 'periodo' ? `<div class="hist-barra" style="justify-content:center"><label class="peq">De <input type="date" id="fnDe" value="${esc(f.de || '')}"></label><label class="peq">até <input type="date" id="fnAte" value="${esc(f.ate || '')}"></label></div>` : ''}
+    <p class="peq" style="text-align:center;margin:2px 0 8px"><b>${esc(perTxtFnc(ini, fim))}</b></p>
+    <div class="grid g-kpi">${[['Fornecedores com problema', q.length, 'no período', q.length ? 'err' : 'ok'], ['RNC', soma('rnc'), '', soma('rnc') ? 'err' : ''], ['Avarias', soma('avaria'), '', soma('avaria') ? 'warn' : ''],
+        ['Ocorrências', soma('ocor'), ''], ['Retrabalhos', soma('ret'), soma('h') ? `${fmt1(soma('h'))} h` : '', soma('ret') ? 'warn' : ''], ['Reclamações', soma('rec'), soma('proc') ? `${soma('proc')} procedente(s)` : '']]
+      .map(([r, v, d, c]) => `<div class="kpi ${c || ''}"><div class="rot">${r}</div><div class="val">${fmtN(v)}</div><div class="det">${d}</div></div>`).join('')}</div>
     <div class="hist-barra"><select id="fnF"><option value="">Todos os fornecedores</option>${S.fabs.map(x => `<option value="${x.id}" ${String(x.id) === String(f.forn) ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
-      <input id="fnB" placeholder="Buscar..." value="${esc(f.busca)}">${ed ? '<button class="btn" id="fnN">➕ Nova RNC</button>' : ''}</div>
-    <p class="peq">RNC, avarias e ocorrências ligadas ao fornecedor pelo campo Fabricante, mais as reclamações do pós-venda e as entregas que chegaram depois da previsão. O tratamento continua no módulo de origem. Só as que o <b>fornecedor causou</b> (campo Quem causou) entram na avaliação; as marcadas “não conta” foram causadas pela transportadora, pelo cliente ou pelo CD.</p>
-    ${!ev.length ? '<div class="vazio">Nada encontrado.</div>' : `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>Data</th><th>Tipo</th><th>Fornecedor</th><th>Descrição</th><th>Situação</th></tr></thead><tbody>
+      <input id="fnB" placeholder="Buscar fornecedor, SKU, lote..." value="${esc(f.busca)}"><button class="btn secondary" id="fnCp" title="Copia o resumo para colar no e-mail">📋 Copiar resumo</button><button class="btn-exp" id="fnX">Exportar Excel</button>
+      ${ed ? '<button class="btn" id="fnN">➕ Nova RNC</button>' : ''}</div>
+    <h4 style="margin:6px 0">Por fornecedor</h4>
+    ${!q.length ? '<div class="vazio" style="padding:14px">Nenhum problema de fornecedor no período.</div>' : `<div style="overflow:auto"><table class="hist-tab" id="fnQ"><thead><tr><th>Fornecedor</th><th class="n">RNC</th><th class="n">Avarias</th><th class="n">Ocorrências</th><th class="n">Retrabalhos</th><th class="n">Horas</th><th class="n">Reclamações</th><th class="n">Total</th><th>Índice do fornecedor</th></tr></thead><tbody>
+      ${q.map(g => `<tr class="clic" data-n="${esc(g.nome)}"><td><b>${esc(g.nome)}</b></td><td class="n">${g.rnc || ''}</td><td class="n">${g.avaria || ''}</td><td class="n">${g.ocor || ''}</td><td class="n">${g.ret || ''}</td><td class="n">${g.h ? fmt1(g.h) : ''}</td><td class="n">${g.rec || ''}</td><td class="n"><b>${g.tot}</b></td><td title="${esc(g.fonteIx || '')}">${tagClasse(g.indice)}</td></tr>`).join('')}</tbody></table></div>`}
+    <p class="peq">Contam só os registros em que <b>quem causou foi o fornecedor</b>.${fora ? ` ${fora} registro(s) do período com outro causador (transportadora, cliente, CD) aparecem na lista abaixo como “não conta”.` : ''} O <b>índice</b> é o da avaliação registrada mais recente ou, sem ela, o cálculo automático do ano. Clique no fornecedor para ver só os registros dele.</p>
+    <div class="chips" id="fnT" style="margin-top:10px">${T.map(([x, n]) => `<button class="chip ${tipo === x ? 'ativo' : ''}" data-t="${x}">${n}</button>`).join('')}</div>
+    ${!ev.length ? '<div class="vazio">Nada encontrado no período.</div>' : `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>Data</th><th>Tipo</th><th>Fornecedor</th><th>Descrição</th><th>Situação</th></tr></thead><tbody>
       ${ev.map(e => `<tr class="${e.on ? 'clic' : ''}" ${e.on ? `onclick="${e.on}"` : ''}><td style="white-space:nowrap">${fmtData(e.d)}</td><td><b>${esc(e.tipo)}</b></td><td>${esc(e.forn || '')}</td><td>${esc(e.txt)}</td><td>${e.st}</td></tr>`).join('')}</tbody></table></div>`}</div></div>`;
+  $('fnPer').querySelectorAll('button').forEach(x => x.onclick = () => { S.fnc.per = x.dataset.p; desenhar(); });
+  if ($('fnDe')) { $('fnDe').onchange = () => { S.fnc.de = $('fnDe').value; desenhar(); }; $('fnAte').onchange = () => { S.fnc.ate = $('fnAte').value; desenhar(); }; }
   $('fnT').querySelectorAll('button').forEach(x => x.onclick = () => { S.fnc.tipo = x.dataset.t; desenhar(); });
   $('fnF').onchange = () => { S.fnc.forn = $('fnF').value; desenhar(); }; $('fnB').onchange = () => { S.fnc.busca = $('fnB').value; desenhar(); };
-  if ($('fnN')) $('fnN').onclick = () => { editarRegistro('rnc'); if (forn) { $('rgFab').value = forn.nome; $('rgO').value = 'Fornecedor / fabricante'; } };
+  document.querySelectorAll('#fnQ tr[data-n]').forEach(tr => tr.onclick = () => { const x = S.fabs.find(fb => norm(fb.nome) === norm(tr.dataset.n)); if (x) { S.fnc.forn = String(x.id); S.fnc.busca = ''; } else { S.fnc.forn = ''; S.fnc.busca = tr.dataset.n; } desenhar(); });
+  $('fnCp').onclick = () => copiarTextoRet(textoFnc(q, ev, ini, fim));
+  $('fnX').onclick = () => { if (!ev.length) return toast('Nada para exportar no período.', 'erro'); const wb = XLSX.utils.book_new();
+    folha(wb, 'Por fornecedor', ['FORNECEDOR', 'RNC', 'AVARIAS', 'OCORRÊNCIAS', 'RETRABALHOS', 'HORAS DE RETRABALHO', 'RECLAMAÇÕES', 'PROCEDENTES', 'TOTAL', 'ÍNDICE (%)', 'CLASSIFICAÇÃO', 'ORIGEM DO ÍNDICE'],
+      q.map(g => [g.nome, g.rnc, g.avaria, g.ocor, g.ret, Math.round(g.h * 100) / 100, g.rec, g.proc, g.tot, g.indice == null ? '' : Math.round(g.indice * 10) / 10, g.indice == null ? 'sem dados' : classe(g.indice)[1], g.fonteIx || '']), [34, 8, 9, 12, 12, 14, 13, 12, 8, 11, 14, 28]);
+    folha(wb, 'Registros', ['DATA', 'TIPO', 'FORNECEDOR', 'DESCRIÇÃO', 'CONTA PARA O FORNECEDOR'], ev.map(e => [fmtData(e.d), e.tipo, e.forn || '', e.txt, e.conta ? 'Sim' : 'Não']), [12, 22, 30, 70, 14]);
+    XLSX.writeFile(wb, `Fornecedores_ocorrencias_${(ini || 'inicio').replace(/-/g, '')}_${(fim || 'hoje').replace(/-/g, '')}.xlsx`); };
+  if ($('fnN')) $('fnN').onclick = () => { const forn = f.forn ? fornPorId(Number(f.forn)) : null; editarRegistro('rnc'); if (forn) { $('rgFab').value = forn.nome; $('rgO').value = 'Fornecedor / fabricante'; } };
 }
 
 /* ---------- Relatórios ---------- */
@@ -6260,6 +6379,10 @@ function pImpDash() {
       ${kpiD('insp', 'Aguardando inspeção', insp.length, espera.length ? `o mais antigo chegou há ${Math.max(...espera)} dia(s)${assin ? ` · ${assin} a liberar` : ''}` : 'nenhum na fila', insp.length ? 'warn' : 'ok')}</div>
     <div class="grid g2">${graf('Processos liberados por mês', mesInd.map(x => x.processos), fmtN, ' processos', f)}${graf('Lotes inspecionados por mês', mesInd.map(x => x.lotes), fmtN, ' lotes', f)}</div>
     <div class="grid g2">${graf('Reprovação por mês (% dos lotes)', mesInd.map(x => x.lotes ? Math.round(x.reprovados / x.lotes * 1000) / 10 : null), fmt1, '%', f)}${graf('Horas de inspeção por mês', mesInd.map(x => Math.round(x.horas * 10) / 10), fmt1, ' h', f)}</div>
+    <div class="card chart-card" id="impCombo"><div class="chart-tit">Mês a mês: processos, SKU, lotes, laudos e horas de inspeção · ${esc(f.ano || 'todos')}</div>${mesInd.some(x => x.processos || x.horas) ? comboMesSVG(
+      [['Processos', 'processos'], ['SKU', 'skus'], ['Lotes', 'lotes'], ['Laudos', 'laudos']].map(([nome, k], i) => ({ nome, cor:CORES_COMBO[i], vals:mesInd.map(x => x[k]) })),
+      { nome:'Horas', cor:COR_LINHA_COMBO, vals:mesInd.map(x => Math.round(x.horas * 10) / 10), fmt:fmt1 }, { marcar:f.mes ? Number(f.mes) - 1 : -1, titulo:'Mês a mês da inspeção de importação' }) : '<div class="vazio" style="padding:24px">Nenhum processo liberado no ano.</div>'}
+      <div class="peq" style="margin-top:4px">Pela data de liberação · horas de inspeção no eixo da direita · passe o mouse no mês para ver os números.</div></div>
     <div class="grid g2">${caixa(`🚢 Processos por fornecedor · ${esc(perTxt(f))}`, hbarHTML(contar(lib, forn), 10, 'Nenhum processo liberado no período.'))}
       ${caixa(`❌ Itens reprovados por fornecedor · ${esc(perTxt(f))}`, hbarHTML(contar(rep, i => i.fabricante || poDe(i).fornecedor), 10, 'Nenhuma reprovação no período.'))}</div>
     <div class="card"><h3>📅 Chegam nos próximos 30 dias (${prox30.length})</h3>${!prox30.length ? '<div class="vazio" style="padding:14px">Nenhum PO previsto para os próximos 30 dias.</div>' : `<div class="tabela" style="max-height:320px"><table><thead><tr><th>PO</th><th>Fornecedor</th><th>Previsão</th><th class="n">Dias</th><th class="n">Itens</th><th>Situação</th></tr></thead><tbody>
@@ -6663,7 +6786,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.31';
+const SGQ_VERSAO = '3.33';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -7629,7 +7752,8 @@ const AJUDA_TELA = {
 - **Destaques da IA corporativa** lista os pontos de atenção encontrados automaticamente (tendências, fornecedores em atenção, riscos sem ação...). Clique num destaque para abrir a tela.
 - **Ver todos e perguntar** abre a IA corporativa.`,
   impdash:`- Indicadores do FUP, processos registrados, inspeção, reprovação, horas e prazos (previsão × dia de chegada). Escolha **Ano** e **Mês** no alto.
-- Mostra o que chega nos próximos 30 dias e os gráficos por mês. Clique nos cards para abrir as telas do fluxo.`,
+- Mostra o que chega nos próximos 30 dias e os gráficos por mês. Clique nos cards para abrir as telas do fluxo.
+- **Mês a mês**: colunas de processos, SKU, lotes e laudos com a linha das horas de inspeção (eixo da direita), pela data de liberação. Laudos do histórico importado: pela coluna Laudo da planilha (1 por lote ou 1 para o processo).`,
   ncdash:`- Avarias, RNC e ocorrências: abertas, origens, fabricantes, produtos e tempo até finalizar, no **Ano** e **Mês** escolhidos.
 - **Abertas há mais tempo** ajuda a priorizar a cobrança das tratativas.`,
   destdash:`- Retrabalho, recuperação, descarte e devoluções no período (Ano e Mês), com os retrabalhos em aberto há mais tempo.`,
@@ -7724,8 +7848,8 @@ const AJUDA_TELA = {
   fornaval:`- Avaliação automática por período, com os pesos da especificação: não conformidades, reclamações, retrabalhos, horas impactadas, entregas no prazo, certificações e auditorias (automáticos) e atendimento comercial e técnico (nota de 0 a 10).
 - Escolha **Ano** e **Período**, confira e use **Registrar avaliação**. **✎ Ajustar** muda os pesos e as regras.
 - Só entram as RNC/avarias (e os retrabalhos delas) em que **Quem causou = Fornecedor**. As causadas pela transportadora vão para a tela **Transportadoras**.`,
-  fornocor:`- RNC, avarias, ocorrências, reclamações e entregas atrasadas de cada fornecedor. **➕ Nova RNC** registra uma nova.
-- As marcadas **não conta** foram causadas pela transportadora, pelo cliente ou pelo CD (campo Quem causou) e ficam fora da avaliação do fornecedor.`,
+  fornocor:`- Escolha o período (**esta semana**, semana passada, este mês, mês passado, este ano, tudo ou de uma data a outra). Os cards e o quadro **Por fornecedor** mostram quantas RNC, avarias, ocorrências, retrabalhos (com as horas) e reclamações cada fornecedor teve, com o **índice do fornecedor** (% e classificação: da avaliação registrada mais recente ou do cálculo automático do ano). Contam só os registros em que **quem causou foi o fornecedor**; os outros aparecem na lista como “não conta”.
+- Clique no fornecedor do quadro para ver só os registros dele. **📋 Copiar resumo** copia o texto do período (quadro e detalhes) para colar no e-mail; **Exportar Excel** sai com o quadro e os registros. **➕ Nova RNC** registra uma nova.`,
   fornrel:`- Relatórios em Excel: **Scorecard do ano** (cálculo automático), **Avaliações registradas** e **Auditorias de fornecedores**.`,
   regpainel:`- Vencimentos, alertas automáticos (Ação, Crítico, Risco, Vencida), amostras e ensaios das certificações.`,
   certs:`- Certificações UL Solutions, ANVISA, INMETRO, CE Marking e ISO. **➕ Nova certificação** com número, validade, produtos e manutenção periódica.
@@ -10040,7 +10164,8 @@ function lerHistImp(abas, brutas = {}) {
     const po = txt(g('po')); if (!po) { if (['sku', 'lote', 'quantidade'].some(k => !vazio(g(k)))) erros.push([i + 1, '', 'linha sem PO']); continue; }
     if (/^TOTA/i.test(po)) continue;
     const e = [], data = (k, fim) => { const v = g(k); if (vazio(v)) return null; const d = dataDe(v) || dataMesAno(v, fim) || (k === 'chegada' ? mesNome(v) : null); if (!d) e.push(`${k === 'liberacao' ? 'data de liberação' : k === 'chegada' ? 'chegada' : k === 'fabricacao' ? 'fabricação' : 'validade'} “${txt(v)}” não é uma data`); return d; };
-    const chave = norm(po), pr = procs.get(chave) || { po, linha:i + 1, its:[], erros:[] };
+    const chave = norm(po), pr = procs.get(chave) || { po, linha:i + 1, its:[], erros:[], lin:[] }, lv = g('laudo');
+    pr.lin.push({ processo:chave, laudo:lv instanceof Date ? '' : lv, lote:txt(g('lote')), codigo:txt(g('sku')) });   // para contar os laudos do processo (1 por lote, 1 para o processo ou nºs)
     const set = (k, v) => { if (v != null && v !== '' && (pr[k] == null || pr[k] === '')) pr[k] = v; };
     set('processo', txt(g('processo'))); set('fornecedor', txt(g('fornecedor')) || txt(g('fabricante')));   // sem coluna de fornecedor: o fabricante do processo
     set('nf', txt(g('nf'))); set('dump', txt(g('dump'))); set('inspetor', txt(g('inspetor'))); set('laudo', txt(g('laudo')));
@@ -10057,63 +10182,72 @@ function lerHistImp(abas, brutas = {}) {
     if (e.length) pr.erros.push(`linha ${i + 1}: ${e.join('; ')}`);
     procs.set(chave, pr);
   }
-  return { aba:aba.nome, procs:[...procs.values()], erros, anoPlan, temLib:m.liberacao != null, mesPorNome:m.chegada != null && aba.linhas.slice(ach.linha + 1).some(l => mesNome((l || [])[m.chegada])) };
+  const ps = [...procs.values()], conta = contarLaudos(ps.flatMap(p => p.lin)).conta;
+  ps.forEach(p => { p.laudos = contarLaudos(p.lin, conta).tot || null; delete p.lin; });
+  return { aba:aba.nome, procs:ps, erros, anoPlan, temLib:m.liberacao != null, mesPorNome:m.chegada != null && aba.linhas.slice(ach.linha + 1).some(l => mesNome((l || [])[m.chegada])) };
 }
 function importarHistImp() {
   if (!pode('imp.insp', 'editar')) return toast('Sem permissão para editar a inspeção de importação.', 'erro');
   abrirModal(`<h3>⬆ Subir histórico de processos finalizados</h3>
     <p class="peq" style="line-height:1.55">Excel ou CSV com os processos <b>já liberados e finalizados antes do sistema</b>. Uma linha por lote (o PO se repete) ou só uma linha por processo. Colunas reconhecidas: <b>PO</b> (obrigatória), processo, fornecedor, NF, nº dump, chegada no CD, data de liberação, inspetor, laudo, horas, SKU, descrição, fabricante, lote, quantidade, fabricação, validade, resultado (Aprovado/Reprovado, ok/não ok), observação, avaria e RNC. Use o <b>Modelo da planilha</b> se precisar.
-      Os processos entram como <b>Processo liberado e finalizado</b>, marcados como <b>Histórico importado</b> (sem o formulário FO.SQ.008 do sistema), e passam a contar nos indicadores pela data de liberação (sem ela, pelo mês de chegada). PO que já existe no sistema fica de fora.</p>
+      Os processos entram como <b>Processo liberado e finalizado</b>, marcados como <b>Histórico importado</b> (sem o formulário FO.SQ.008 do sistema), e passam a contar nos indicadores pela data de liberação (sem ela, pelo mês de chegada). <b>Laudo</b>: 1 em cada lote (1 laudo por lote), só na 1ª linha do processo (1 laudo para o processo) ou o nº do laudo. PO que já existe no sistema fica de fora; se ele veio de um histórico anterior, só a quantidade de laudos é atualizada.</p>
     <div class="form-grid"><div class="campo largo"><label>Arquivo (Excel ou CSV)</label><input type="file" id="hiArq" accept=".xlsx,.xls,.ods,.csv,.txt"></div></div>
     <div id="hiPrev" class="peq" style="margin-top:8px"></div>
     <div class="modal-acoes"><button class="btn secondary" id="hiVolta">Cancelar</button><button class="btn" id="hiOk" disabled>Subir histórico</button></div>`, true);
   $('modalBox').classList.add('xl');
-  let ok = [], nomeArq = '';
+  let ok = [], atu = [], nomeArq = '';
   $('hiVolta').onclick = () => fecharModal();
   $('hiArq').onchange = async () => {
     const f = $('hiArq').files[0]; if (!f) return; nomeArq = f.name; $('hiPrev').textContent = 'Lendo o arquivo...'; $('hiOk').disabled = true;
     try {
       await checarSql313(); const l = lerHistImp(await lerPlanilha(f), await brutasPlanilha(f));
       if (l.erro) { $('hiPrev').innerHTML = `<span class="err-txt">${esc(l.erro)}</span>`; return; }
-      const existe = new Set(S.pos.map(p => norm(p.po)));
-      const rs = l.procs.map(p => ({ ...p, dup:existe.has(norm(p.po)) }));
-      ok = rs.filter(p => !p.dup && !p.erros.length);
-      const dup = rs.filter(p => p.dup), err = rs.filter(p => !p.dup && p.erros.length), nIt = ok.reduce((s, p) => s + p.its.length, 0), semLib = l.temLib ? ok.filter(p => !p.liberacao).length : 0, temC = k => rs.some(p => p[k]), cNf = temC('nf') || temC('dump'), cLib = temC('liberacao'), cIns = temC('inspetor'), cH = rs.some(p => p.horas != null);
-      const sit = p => p.dup ? '<span class="tag t-pend">já existe no sistema</span>' : p.erros.length ? `<span class="tag t-neg">${esc(p.erros.join(' · '))}</span>` : `<span class="tag t-ok">ok</span>${!p.liberacao && l.temLib ? ' <span class="tag t-rec">sem data de liberação</span>' : ''}`;
-      $('hiPrev').innerHTML = `${l.mesPorNome ? `<div class="peq" style="margin-bottom:6px">O mês de chegada vem só com o nome do mês: usei o ano <b>${esc(l.anoPlan)}</b> do alto da planilha (dia 1 do mês).</div>` : ''}${!l.temLib ? '<div class="peq" style="margin-bottom:6px">A planilha não tem data de liberação: os processos entram pelo mês de chegada nos filtros e indicadores.</div>' : ''}<div class="dm-res"><b>${fmtN(ok.length)}</b> processo(s) para subir · <b>${fmtN(nIt)}</b> lote(s)${dup.length ? ` · <span class="pal-av">${dup.length} já existe(m) no sistema</span>` : ''}${err.length ? ` · <span class="err-txt">${err.length} com erro (ficam de fora)</span>` : ''}${semLib ? ` · <span class="pal-av">${semLib} sem data de liberação</span>` : ''}${l.erros.length ? ` · <span class="err-txt">${l.erros.length} linha(s) sem PO</span>` : ''} <span class="peq">· aba “${esc(l.aba)}”</span></div>
+      const existe = new Map(S.pos.map(p => [norm(p.po), p]));
+      const rs = l.procs.map(p => { const e = existe.get(norm(p.po)); return { ...p, dup:!!e, atu:e && e.origem === ORIGEM_HIST && p.laudos > 0 && Number(e.inspecao?.laudos) !== p.laudos ? e : null }; });
+      ok = rs.filter(p => !p.dup && !p.erros.length); atu = rs.filter(p => p.atu);   // histórico já importado: só atualiza a quantidade de laudos
+      const dup = rs.filter(p => p.dup), err = rs.filter(p => !p.dup && p.erros.length), nIt = ok.reduce((s, p) => s + p.its.length, 0), semLib = l.temLib ? ok.filter(p => !p.liberacao).length : 0, temC = k => rs.some(p => p[k]), cNf = temC('nf') || temC('dump'), cLib = temC('liberacao'), cIns = temC('inspetor'), cH = rs.some(p => p.horas != null), cLd = rs.some(p => p.laudos);
+      const sit = p => p.atu ? `<span class="tag t-pend">já existe no sistema</span> <span class="tag t-rec">atualiza laudos: ${fmtN(Number(p.atu.inspecao?.laudos) || laudosPO(p.atu))} › ${fmtN(p.laudos)}</span>` : p.dup ? '<span class="tag t-pend">já existe no sistema</span>' : p.erros.length ? `<span class="tag t-neg">${esc(p.erros.join(' · '))}</span>` : `<span class="tag t-ok">ok</span>${!p.liberacao && l.temLib ? ' <span class="tag t-rec">sem data de liberação</span>' : ''}`;
+      $('hiPrev').innerHTML = `${l.mesPorNome ? `<div class="peq" style="margin-bottom:6px">O mês de chegada vem só com o nome do mês: usei o ano <b>${esc(l.anoPlan)}</b> do alto da planilha (dia 1 do mês).</div>` : ''}${!l.temLib ? '<div class="peq" style="margin-bottom:6px">A planilha não tem data de liberação: os processos entram pelo mês de chegada nos filtros e indicadores.</div>' : ''}<div class="dm-res"><b>${fmtN(ok.length)}</b> processo(s) para subir · <b>${fmtN(nIt)}</b> lote(s)${dup.length ? ` · <span class="pal-av">${dup.length} já existe(m) no sistema${atu.length ? ` (${atu.length} com laudos a atualizar)` : ''}</span>` : ''}${err.length ? ` · <span class="err-txt">${err.length} com erro (ficam de fora)</span>` : ''}${semLib ? ` · <span class="pal-av">${semLib} sem data de liberação</span>` : ''}${l.erros.length ? ` · <span class="err-txt">${l.erros.length} linha(s) sem PO</span>` : ''} <span class="peq">· aba “${esc(l.aba)}”</span></div>
         ${S.sql313 === false ? `<div class="aviso">${AVISO_SQL313}</div>` : ''}
-        <div class="tabela" style="max-height:46vh"><table class="dm-tab"><thead><tr><th>PO</th><th>Fornecedor</th>${cNf ? '<th>NF · dump</th>' : ''}<th>Chegada</th>${cLib ? '<th>Liberação</th>' : ''}${cIns ? '<th>Inspetor</th>' : ''}${cH ? '<th class="n">Horas</th>' : ''}<th class="n">Lotes</th><th class="n">Quantidade</th><th class="n">Reprovados</th><th>Situação</th></tr></thead><tbody>
+        <div class="tabela" style="max-height:46vh"><table class="dm-tab"><thead><tr><th>PO</th><th>Fornecedor</th>${cNf ? '<th>NF · dump</th>' : ''}<th>Chegada</th>${cLib ? '<th>Liberação</th>' : ''}${cIns ? '<th>Inspetor</th>' : ''}${cH ? '<th class="n">Horas</th>' : ''}<th class="n">Lotes</th>${cLd ? '<th class="n">Laudos</th>' : ''}<th class="n">Quantidade</th><th class="n">Reprovados</th><th>Situação</th></tr></thead><tbody>
         ${rs.slice(0, 300).map(p => `<tr class="${p.dup || p.erros.length ? 'dm-fora' : ''}"><td><b>${esc(p.po)}</b>${p.processo ? `<div class="peq">${esc(p.processo)}</div>` : ''}</td><td>${esc(p.fornecedor || '')}</td>${cNf ? `<td>${esc(p.nf || '')}${p.dump ? `<div class="peq">dump ${esc(p.dump)}</div>` : ''}</td>` : ''}<td>${fmtData(p.chegada)}</td>${cLib ? `<td>${fmtData(p.liberacao)}</td>` : ''}${cIns ? `<td>${esc(p.inspetor || '')}</td>` : ''}${cH ? `<td class="n">${p.horas != null ? fmtN(p.horas) : ''}</td>` : ''}
-          <td class="n">${p.its.length}</td><td class="n">${fmtN(p.its.reduce((s, i) => s + Number(i.quantidade || 0), 0))}</td><td class="n">${p.its.filter(i => i.resultado === 'reprovado').length}</td><td>${sit(p)}</td></tr>`).join('')}</tbody></table></div>
+          <td class="n">${p.its.length}</td>${cLd ? `<td class="n">${p.laudos ? fmtN(p.laudos) : ''}</td>` : ''}<td class="n">${fmtN(p.its.reduce((s, i) => s + Number(i.quantidade || 0), 0))}</td><td class="n">${p.its.filter(i => i.resultado === 'reprovado').length}</td><td>${sit(p)}</td></tr>`).join('')}</tbody></table></div>
         ${rs.length > 300 ? `<div class="peq">Mostrando 300 de ${rs.length} processos.</div>` : ''}
         ${err.length || dup.length || l.erros.length ? '<button class="btn-mini" id="hiErr" style="margin-top:6px">Baixar o que ficou de fora (Excel)</button>' : ''}`;
-      $('hiOk').disabled = !ok.length || S.sql313 === false; $('hiOk').textContent = ok.length ? `Subir ${fmtN(ok.length)} processo(s)` : 'Subir histórico';
+      $('hiOk').disabled = (!ok.length && !atu.length) || S.sql313 === false; $('hiOk').textContent = ok.length || atu.length ? [ok.length && `Subir ${fmtN(ok.length)} processo(s)`, atu.length && `${ok.length ? 'a' : 'A'}tualizar laudos de ${fmtN(atu.length)}`].filter(Boolean).join(' e ') : 'Subir histórico';
       if ($('hiErr')) $('hiErr').onclick = () => { const wb = XLSX.utils.book_new();
         folha(wb, 'Fora', ['LINHA', 'PO', 'MOTIVO'], [...dup.map(p => [p.linha, p.po, 'PO já existe no sistema']), ...err.map(p => [p.linha, p.po, p.erros.join(' · ')]), ...l.erros.map(e => [e[0], '', e[2]])], [8, 16, 60]);
         XLSX.writeFile(wb, `Historico_fora_${dataArq()}.xlsx`); };
     } catch (e) { $('hiPrev').innerHTML = `<span class="err-txt">Não consegui ler o arquivo: ${esc(erroMsg(e))}</span>`; }
   };
   $('hiOk').onclick = async () => {
-    if (!ok.length || S.sql313 === false) return;
+    if ((!ok.length && !atu.length) || S.sql313 === false) return;
     S.travaModal = 'Aguarde: o histórico está sendo gravado.'; $('hiOk').disabled = true; $('hiVolta').disabled = true;
-    let nP = 0, nI = 0; const erros = [], hist = [];
+    let nP = 0, nI = 0, nU = 0; const erros = [], hist = [];
     try {
       for (let i = 0; i < ok.length; i += 100) {
         const bloco = ok.slice(i, i + 100); $('hiOk').textContent = `Gravando ${fmtN(Math.min(i + 100, ok.length))} de ${fmtN(ok.length)}...`;
         try {
           const g = await db(sb.from('sgq_pos').insert(bloco.map(p => ({ po:p.po, processo:p.processo || null, fornecedor:p.fornecedor || null, nf:p.nf || null, numero_dump:p.dump || null, data_chegada:p.chegada || null,
-            data_liberacao:p.liberacao || null, inspetor:p.inspetor || null, laudo:p.laudo || null, horas:p.horas ?? null, obs:p.obs || null, etapa:'liberado', origem:ORIGEM_HIST, criado_por:S.perfil.nome }))).select('id,po'));
+            data_liberacao:p.liberacao || null, inspetor:p.inspetor || null, laudo:p.laudo || null, horas:p.horas ?? null, obs:p.obs || null, etapa:'liberado', origem:ORIGEM_HIST, criado_por:S.perfil.nome,
+            inspecao:p.laudos ? { laudos:p.laudos } : {} }))).select('id,po'));
           nP += g.length; const id = new Map(g.map(x => [norm(x.po), x.id]));
           const its = bloco.flatMap(p => p.its.map(it => ({ ...it, po_id:id.get(norm(p.po)), inspecionado_por:it.resultado ? p.inspetor || null : null }))).filter(it => it.po_id);
           for (let k = 0; k < its.length; k += 500) { await db(sb.from('sgq_po_itens').insert(its.slice(k, k + 500))); nI += Math.min(500, its.length - k); }
           g.forEach(x => hist.push({ entidade:'po', entidade_id:x.id, acao:'Processo finalizado importado do histórico', observacao:nomeArq || null }));
         } catch (e) { erros.push(erroMsg(e)); break; }
       }
+      for (let i = 0; i < atu.length && !erros.length; i += 10) {   // processos do histórico já importados: grava a quantidade de laudos
+        $('hiOk').textContent = `Atualizando laudos ${fmtN(Math.min(i + 10, atu.length))} de ${fmtN(atu.length)}...`;
+        try { await Promise.all(atu.slice(i, i + 10).map(p => db(sb.from('sgq_pos').update({ inspecao:{ ...(p.atu.inspecao || {}), laudos:p.laudos } }).eq('id', p.atu.id))));
+          atu.slice(i, i + 10).forEach(p => hist.push({ entidade:'po', entidade_id:p.atu.id, acao:'Laudos do processo atualizados pelo histórico', observacao:`${fmtN(p.laudos)} laudo(s)${nomeArq ? ` · ${nomeArq}` : ''}` })); nU += Math.min(10, atu.length - i); }
+        catch (e) { erros.push(erroMsg(e)); }
+      }
       for (let i = 0; i < hist.length; i += 500) { try { await db(sb.from('sgq_historico').insert(hist.slice(i, i + 500).map(h => ({ ...h, usuario:S.perfil.nome })))); } catch {} }
-      logar('Importação', `Histórico de processos finalizados: ${nP} processo(s) e ${nI} lote(s) importados${nomeArq ? ` (${nomeArq})` : ''}`);
+      logar('Importação', `Histórico de processos finalizados: ${nP} processo(s) e ${nI} lote(s) importados${nU ? `; laudos atualizados em ${nU} processo(s)` : ''}${nomeArq ? ` (${nomeArq})` : ''}`);
     } finally { S.travaModal = null; }
     await carregarSGQ(); fecharModal(); S.finf = { ...(S.finf || {}), ano:'', mes:'', origem:'hist', busca:'' }; if (S.pagina === 'impfin') pImpFin(); else irPara('impfin');
-    toast(erros.length ? `${nP} processo(s) gravado(s); parou com erro: ${erros[0]}` : `${fmtN(nP)} processo(s) e ${fmtN(nI)} lote(s) do histórico importados.`, erros.length ? 'erro' : 'ok');
+    toast(erros.length ? `${nP} processo(s) gravado(s); parou com erro: ${erros[0]}` : [nP && `${fmtN(nP)} processo(s) e ${fmtN(nI)} lote(s) do histórico importados`, nU && `laudos atualizados em ${fmtN(nU)} processo(s)`].filter(Boolean).join(' · ') + '.', erros.length ? 'erro' : 'ok');
   };
 }
 /* =====================================================================
@@ -11107,8 +11241,8 @@ function sistemaRA(ano) {
   const no = v => anoRA(v) === ano, D = {};
   D.chegadas = (S.pos || []).filter(p => no(chegadaPO(p))).flatMap(p => { const its = (S.itens || []).filter(i => i.po_id === p.id && !i.item_pai), h = Number(p.horas ?? p.inspecao?.horas ?? 0);
     const base = { data:chegadaPO(p), processo:p.po || p.processo || '#' + p.id, fornecedor:p.fornecedor || '' };
-    const nl = p.etapa !== 'liberado' ? '' : String(p.laudo || '').split(/[,;\n]/).filter(x => x.trim()).length || 1;   // laudos do processo: os números informados na liberação (sem número, 1)
-    return its.length ? its.map((i, k) => ({ ...base, codigo:i.sku || '', lote:i.lote || '', unidades:Number(i.quantidade || 0), horas_insp:k ? 0 : h, laudo:k ? '' : nl })) : [{ ...base, codigo:'', lote:'', unidades:0, horas_insp:h, laudo:nl }]; });
+    const nl = p.etapa !== 'liberado' ? 0 : laudosPO(p);   // laudos do processo (gravados no histórico, ou os nºs informados na liberação; sem número, 1)
+    return its.length ? its.map((i, k) => ({ ...base, codigo:i.sku || '', lote:i.lote || '', unidades:Number(i.quantidade || 0), horas_insp:k ? 0 : h, laudo_n:k ? 0 : nl })) : [{ ...base, codigo:'', lote:'', unidades:0, horas_insp:h, laudo_n:nl }]; });
   const H = [];
   (S.pos || []).forEach(p => { const d = p.data_liberacao || chegadaPO(p), h = Number(p.horas ?? p.inspecao?.horas ?? 0); if (no(d) && h) H.push({ data:d, atividade:'Inspeção de importação', horas:h, pessoa:p.inspetor || p.assinado_por || '' }); });
   (S.esfHoras || []).forEach(h => { if (no(h.data)) H.push({ data:h.data, atividade:`Esfigmos · ${h.atividade || 'outras'}`, horas:Number(h.horas || 0), pessoa:h.pessoa || '' }); });
@@ -11289,7 +11423,8 @@ function blocosRA(sec, l, ano) {
     const ld = laudosRA(l);
     return { kpis:[['Unidades que chegaram', fmtN(somaRA(l, 'unidades')), `em ${ano}`, 'pos'], ['Processos / POs', fmtN(proc), 'distintos'], ['Lotes', fmtN(lotes), `${fmtN(distRA(l, 'codigo'))} SKU(s)`], ['Laudos emitidos', ld.n == null ? '—' : fmtN(ld.n), ld.det], ['Horas de inspeção', hRA(somaRA(l, 'horas_insp')), '']],
       linhas:[[G('col', 'Unidades por mês', { vals:mesesRA(l, 'unidades') }), G('col', 'Processos por mês', { vals:mesesRA([...new Map(l.map((x, i) => [norm(x.processo) || 'linha' + i, x])).values()]) })],
-        [G('hbar', 'Fornecedores (unidades)', { pares:porRA(l, x => x.fornecedor || 'Sem fornecedor', 'unidades'), lim:10 })]] }; }
+        [G('hbar', 'Fornecedores (unidades)', { pares:porRA(l, x => x.fornecedor || 'Sem fornecedor', 'unidades'), lim:10 })],
+        [G('combo', 'Mês a mês: processos, SKU, lotes, laudos e horas de inspeção', { ...comboChegadasRA(l), pagina:true })]] }; }
   if (sec === 'horas') { const tot = somaRA(l, 'horas');
     return { kpis:[['Horas de atividades da qualidade', hRA(tot), `em ${ano}`, 'pos'], ['Atividades', fmtN(porRA(l, 'atividade').length), 'tipos de atividade'], ['Média por mês', hRA(tot / 12), 'h'], ['Pessoas', fmtN(distRA(l, 'pessoa')), 'com horas lançadas']],
       linhas:[[G('hbar', 'Horas por atividade', { pares:porRA(l, x => x.atividade || 'Outras', 'horas'), fmt:hRA, lim:12 })]] }; }   // só por atividade: as horas por mês já aparecem nas amostras
@@ -11362,22 +11497,38 @@ function blocosRA(sec, l, ano) {
   return { kpis:[], linhas:[] };
 }
 const resolvRA = x => /RESOLV|ENCERR|FINALIZ|CONCLU|FECHAD/.test(norm(x.status)) || (!x.status && !!x.encerramento);   // reclamação resolvida
-function laudosRA(l) {   // laudos emitidos pela coluna LAUDO: 1 em cada lote (1 por lote), só na 1ª linha do processo (1 para o processo) ou o nº do laudo (cada nº conta uma vez)
-  if (!l.length) return { n:0, det:'' };
-  if (!l.some(x => 'laudo' in x)) return { n:null, det:'suba a planilha de novo para contar os laudos' };   // planilha gravada antes da versão 3.31
+// conta os laudos de uma lista de linhas pela coluna LAUDO: número pequeno (até 10) = quantidade; S/SIM/X/OK = 1; outro valor = nº do laudo (cada nº conta uma vez).
+// laudo_n = quantidade já contada (dados do sistema). "conta" vem de fora quando a lista é só um pedaço (um mês) da planilha.
+function contarLaudos(l, conta) {
   const num = v => typeof v === 'number' ? v : /^\d+$/.test(String(v).trim()) ? Number(String(v).trim()) : null, cheio = v => !vazio(v) && !/^(0|N|NAO|NÃO|-)$/i.test(String(v).trim());
-  const vals = l.map(x => x.laudo).filter(cheio), maxN = Math.max(0, ...vals.map(num).filter(v => v != null)), conta = maxN > 0 && maxN <= 10;   // números pequenos = quantidade; números grandes = nº do laudo
+  if (conta == null) { const maxN = Math.max(0, ...l.map(x => x.laudo).filter(cheio).map(num).filter(v => v != null)); conta = maxN > 0 && maxN <= 10; }   // números pequenos = quantidade; números grandes = nº do laudo
   const ids = new Set(), proc = new Map(); let tot = 0;
   l.forEach((x, i) => { const k = norm(x.processo) || 'linha' + i, g = proc.get(k) || { lotes:0, n:0, ids:new Set() }; if (x.lote || x.codigo) g.lotes++;
-    if (cheio(x.laudo)) { const v = num(x.laudo), t = norm(x.laudo);
+    if (Number(x.laudo_n) > 0) { g.n += Number(x.laudo_n); tot += Number(x.laudo_n); }
+    else if (cheio(x.laudo)) { const v = num(x.laudo), t = norm(x.laudo);
       if (v != null && conta) { g.n += v; tot += v; } else if (/^(S|SIM|X|OK)$/.test(t)) { g.n++; tot++; } else { g.ids.add(t); ids.add(t); } }
     proc.set(k, g); });
-  tot += ids.size;
-  if (!tot) return { n:proc.size, det:'1 por processo (a planilha não tem a coluna Laudo)' };
-  let porLote = 0, umProc = 0; proc.forEach(g => { const n = g.n + g.ids.size; if (g.lotes > 1 && n === g.lotes) porLote++; else if (g.lotes > 1 && n === 1) umProc++; });
-  return { n:tot, det:[porLote && `por lote: ${fmtN(porLote)} proc.`, umProc && `único: ${fmtN(umProc)} proc.`].filter(Boolean).join(' · ') || 'emitidos no ano' };   // processos com 1 laudo por lote · com 1 laudo único para todos os lotes
+  return { tot:tot + ids.size, proc, conta };
+}
+const temLaudoRA = l => l.some(x => 'laudo' in x || 'laudo_n' in x);
+function laudosRA(l) {   // laudos emitidos: 1 em cada lote (1 por lote), só na 1ª linha do processo (1 para o processo) ou o nº do laudo (cada nº conta uma vez)
+  if (!l.length) return { n:0, det:'' };
+  if (!temLaudoRA(l)) return { n:null, det:'suba a planilha de novo para contar os laudos' };   // planilha gravada antes da versão 3.31
+  const c = contarLaudos(l);
+  if (!c.tot) return { n:c.proc.size, det:'1 por processo (a planilha não tem a coluna Laudo)' };
+  let porLote = 0, umProc = 0; c.proc.forEach(g => { const n = g.n + g.ids.size; if (g.lotes > 1 && n === g.lotes) porLote++; else if (g.lotes > 1 && n === 1) umProc++; });
+  return { n:c.tot, det:[porLote && `por lote: ${fmtN(porLote)} proc.`, umProc && `único: ${fmtN(umProc)} proc.`].filter(Boolean).join(' · ') || 'emitidos no ano' };   // processos com 1 laudo por lote · com 1 laudo único para todos os lotes
+}
+function comboChegadasRA(l) {   // mês a mês das chegadas: processos, SKUs e lotes distintos, laudos e horas de inspeção
+  const ms = Array.from({ length:12 }, () => []); l.forEach((x, i) => { const m = mesRA(x.data); if (m) ms[m - 1].push({ ...x, _i:i }); });
+  const dist = (r, k) => new Set(r.map(x => norm(x[k]) || (k === 'processo' ? 'linha' + x._i : '')).filter(Boolean)).size;
+  const c = temLaudoRA(l) ? contarLaudos(l) : null;
+  const series = [['Processos', ms.map(r => dist(r, 'processo'))], ['SKU', ms.map(r => dist(r, 'codigo'))], ['Lotes', ms.map(r => r.filter(x => x.lote || x.codigo).length)],
+    ...(c ? [['Laudos', ms.map(r => c.tot ? contarLaudos(r, c.conta).tot : dist(r, 'processo'))]] : [])].map(([nome, vals], k) => ({ nome, vals, cor:CORES_COMBO[k] }));
+  return { series, linha:{ nome:'Horas', cor:COR_LINHA_COMBO, vals:ms.map(r => somaRA(r, 'horas_insp')), fmt:v => hRA(v).replace(/ h$/, ''), fmtEixo:v => hRA(v).replace(/ h$/, '') } };
 }
 function grafHTML(g) {
+  if (g.t === 'combo') return caixaRA(g.tit, comboMesSVG(g.series, g.linha, { titulo:g.tit }));
   if (g.t === 'sku') return caixaRA(g.tit, colunasSkuSVG(g.lista, { unidade:' un.', vazio:'Sem aferições no ano.', titulo:g.tit }));
   if (g.t === 'col') return colRA(g.tit, g.vals, g.fmt || fmtN, g.suf || '');
   if (g.t === 'hbar') return caixaRA(g.tit, hbarRA(g.pares, g.fmt || fmtN, g.lim || 12, g.vaz));
@@ -11475,7 +11626,44 @@ async function pdfRA(D, ano) {
       txt(cx, base + 11, cod, { tam:8.5, b:true, al:'c', w:slot - 4 });
       pdfQuebra(desc || '', slot - 6, 6.5).slice(0, 2).forEach((t, k) => txt(cx, base + 20 + k * 7.5, t, { tam:6.5, al:'c', cor:MUTED, w:slot - 4 })); });
   };
-  const graf = (x, y, w, h, g) => g.t === 'col' ? colunas(x, y, w, h, g) : g.t === 'hbar' ? barras(x, y, w, h, g) : g.t === 'sku' ? skuCols(x, y, w, h, g) : empilhado(x, y, w, h, g);
+  const circ = (cx, cy, r, fill, borda) => { const k = 0.5523 * r, X = v => v.toFixed(2), Y = v => (PH - v).toFixed(2);
+    ops.push(`q ${fill ? rgb(fill) + ' rg ' : ''}${borda ? rgb(borda) + ' RG 1 w ' : ''}${X(cx + r)} ${Y(cy)} m ${X(cx + r)} ${Y(cy - k)} ${X(cx + k)} ${Y(cy - r)} ${X(cx)} ${Y(cy - r)} c ${X(cx - k)} ${Y(cy - r)} ${X(cx - r)} ${Y(cy - k)} ${X(cx - r)} ${Y(cy)} c ${X(cx - r)} ${Y(cy + k)} ${X(cx - k)} ${Y(cy + r)} ${X(cx)} ${Y(cy + r)} c ${X(cx + k)} ${Y(cy + r)} ${X(cx + r)} ${Y(cy + k)} ${X(cx + r)} ${Y(cy)} c ${fill && borda ? 'B' : fill ? 'f' : 'S'} Q`); };
+  const combo = (x, y, w, h, g) => {   // colunas lado a lado por mês + a linha das horas no eixo da direita (o mesmo gráfico da tela)
+    caixa(x, y, w, h, g.tit); const sr = g.series, ln = g.linha, fmt = g.fmt || fmtN, lf = ln?.fmt || fmt1, lfe = ln?.fmtEixo || lf, num = v => Number(v) || 0, n = 12;
+    if (!sr.some(z => z.vals.some(v => num(v) > 0)) && !(ln && ln.vals.some(v => num(v) > 0))) return vazio(x, y, w, h, 'Sem dados por mês.');
+    const itens = [...sr.map(z => [z.nome, z.cor, 'b']), ...(ln ? [[ln.nome, ln.cor, 'l']] : [])], lws = itens.map(([nm, , t]) => (t === 'l' ? 21 : 13) + pdfLarg(nm, 8.5) + 18);
+    let lx = x + (w - lws.reduce((a, b) => a + b, 0) + 18) / 2;
+    itens.forEach(([nm, cor, t], i) => { if (t === 'l') { lin(lx, y + 28, lx + 16, y + 28, cor, 1.8); circ(lx + 8, y + 28, 3, cor, '#ffffff'); } else ret(lx, y + 23.5, 9, 9, cor);
+      txt(lx + (t === 'l' ? 21 : 13), y + 31, nm, { tam:8.5, cor:NAVY }); lx += lws[i]; });
+    const top = y + 62, base = y + h - 20, ph = base - top, L = x + 42, R = x + w - (ln ? 44 : 12), cw = (R - L) / n;
+    const ns = sr.length, gap = 1.5, bw = Math.min(18, (cw * 0.86 - gap * (ns - 1)) / ns), gw = ns * bw + (ns - 1) * gap;
+    const { n:nd, pB, maxB, pL, maxL } = escalaCombo(Math.max(0, ...sr.flatMap(z => z.vals.map(num))), ln ? Math.max(0, ...ln.vals.map(num)) : 1);
+    const yB = v => base - num(v) / maxB * ph, yL = v => base - num(v) / maxL * ph, bate = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3];
+    txt(x + 10, top - 14, g.eixo || 'Quantidade', { tam:7, b:true, cor:MUTED }); if (ln) txt(x + w - 10, top - 14, ln.nome, { tam:7, b:true, cor:MUTED, al:'d' });
+    for (let k = 0; k <= nd; k++) { const yy = base - k / nd * ph; lin(L, yy, R, yy, k ? '#e9eef5' : '#b8c4d6', k ? 0.4 : 0.7);
+      txt(L - 5, yy + 2.5, fmt(pB * k), { tam:6.5, cor:MUTED, al:'d' }); if (ln) txt(R + 5, yy + 2.5, lfe(pL * k), { tam:6.5, cor:MUTED }); }
+    const temMes = i => sr.some(z => num(z.vals[i]) > 0) || !!(ln && num(ln.vals[i]) > 0), ocupado = [], rots = [], tam = bw < 11 ? 5.5 : 6.5;
+    for (let i = 0; i < n; i++) { const x0 = L + cw * i + (cw - gw) / 2, oc = [];
+      sr.forEach((z, k) => { const v = num(z.vals[i]); if (!v) return; const bx = x0 + k * (bw + gap), by = yB(v); ret(bx, by, bw, base - by, z.cor);
+        const t = fmt(v), tw = pdfLarg(t, tam, true), c = bx + bw / 2; let ty = by - 2.5;
+        for (let gg = 0; gg < 5; gg++) { const bx0 = [c - tw / 2 - 0.5, c + tw / 2 + 0.5, ty - tam * 0.75, ty + 1], hit = oc.filter(o => bate(o, bx0)); if (!hit.length) break; ty = Math.min(...hit.map(o => o[2])) - 1.5; }
+        oc.push([c - tw / 2 - 0.5, c + tw / 2 + 0.5, ty - tam * 0.75, ty + 1]); rots.push([c, ty, t]); });
+      ocupado.push(oc); txt(L + cw * i + cw / 2, base + 11, MESES_C[i], { tam:7.5, al:'c', cor:MUTED }); }
+    const pils = [];
+    if (ln) {
+      const pts = ln.vals.map((v, i) => temMes(i) && v != null ? [L + cw * i + cw / 2, yL(v), num(v), i] : null), trechos = [];
+      let seg = []; pts.forEach(p => { if (p) seg.push(p); else { trechos.push(seg); seg = []; } }); trechos.push(seg);
+      trechos.filter(t => t.length > 1).forEach(t => { const cs = curvaSuave(t), P = q => `${q[0].toFixed(2)} ${(PH - q[1]).toFixed(2)}`;
+        ops.push(`q ${rgb(ln.cor)} RG 1.7 w 1 J 1 j ${P(cs[0][0])} m ${cs.map(c => `${P(c[1])} ${P(c[2])} ${P(c[3])} c`).join(' ')} S Q`); });
+      pts.forEach(p => { if (!p) return; circ(p[0], p[1], 2.8, ln.cor, '#ffffff'); if (!p[2]) return;
+        const t = lf(p[2]), tw = pdfLarg(t, 6.5, true) + 6, hh = 9.5, cima = [p[0] - tw / 2, p[0] + tw / 2, p[1] - 5 - hh, p[1] - 5], baixo = [p[0] - tw / 2, p[0] + tw / 2, p[1] + 5, p[1] + 5 + hh];
+        const livre = c => !ocupado[p[3]].some(o => bate(o, c)), okC = livre(cima) && cima[2] > top - 8, okB = livre(baixo) && baixo[3] < base - 1;
+        pils.push([okC ? cima : okB ? baixo : cima[2] > top - 8 ? cima : baixo, t, p[0]]); });
+    }
+    rots.forEach(([c, ty, t]) => { ops.push(`q 1 1 1 RG 1.8 w 1 j BT 1 Tr /F2 ${tam} Tf ${(c - pdfLarg(t, tam, true) / 2).toFixed(2)} ${(PH - ty).toFixed(2)} Td ${pdfStr(t)} Tj ET Q`); txt(c, ty, t, { tam, b:true, al:'c' }); });   // contorno branco: o número fica legível em cima da linha
+    pils.forEach(([b, t, c]) => { ret(b[0], b[2], b[1] - b[0], b[3] - b[2], '#ffffff', ln.cor); txt(c, b[2] + 7, t, { tam:6.5, b:true, al:'c' }); });
+  };
+  const graf = (x, y, w, h, g) => g.t === 'combo' ? combo(x, y, w, h, g) : g.t === 'col' ? colunas(x, y, w, h, g) : g.t === 'hbar' ? barras(x, y, w, h, g) : g.t === 'sku' ? skuCols(x, y, w, h, g) : empilhado(x, y, w, h, g);
   const fonteTxt = k => { const p = D[k].plan; if (!p && k === 'amostras') return 'Fonte: sem planilha enviada'; if (D[k].desde) return `Fonte: sistema a partir de ${D[k].desde} (Pós-venda › Devoluções de clientes)`; return p ? `Fonte: planilha ${p.arquivo || ''} (${fmtN(p.total_linhas || (p.linhas || []).length)} linhas, enviada em ${fmtDH(p.enviado_em)})` : 'Fonte: dados do sistema'; };
 
   // página 1: resumo do ano
@@ -11503,10 +11691,13 @@ async function pdfRA(D, ano) {
     const nk = b.kpis.length || 1, kw = (LW - (nk - 1) * 10) / nk;
     b.kpis.forEach((kp, i) => kpiBox(M + i * (kw + 10), y, kw, 50, kp)); y += 60;
     if (b.texto) { const ls = pdfQuebra(semTag(b.texto), LW - 20, 9); ret(M, y, LW, ls.length * 12 + 10, '#f2f6fd', '#d3e0f7'); ls.forEach((t, i) => txt(M + 10, y + 15 + i * 12, t, { tam:9 })); y += ls.length * 12 + 18; }
-    const fim = PH - M - 14, n = b.linhas.length, gap = 10, rh = (fim - y - gap * (n - 1)) / n;
+    const sozinho = r => r.some(g => g.pagina), lsP = b.linhas.filter(r => !sozinho(r));   // gráfico com "pagina" vai numa página só dele, logo depois
+    const fim = PH - M - 14, n = lsP.length, gap = 10;
     const fimB = b.nota ? fim - 14 : fim, rhB = (fimB - y - gap * (n - 1)) / n;
-    b.linhas.forEach(r => { const cw = (LW - gap * (r.length - 1)) / r.length; r.forEach((g, i) => graf(M + i * (cw + gap), y, cw, rhB, g)); y += rhB + gap; });
+    lsP.forEach(r => { const cw = (LW - gap * (r.length - 1)) / r.length; r.forEach((g, i) => graf(M + i * (cw + gap), y, cw, rhB, g)); y += rhB + gap; });
     if (b.nota) txt(M, fim - 2, 'i  ' + b.nota, { tam:8, cor:MUTED });
+    b.linhas.filter(sozinho).forEach(r => { y = novaPagina(nome); txt(M, y + 4, `${nome} · ${ano}`, { tam:13, b:true, cor:AZUL }); txt(M, y + 16, r[0].tit, { tam:8, cor:MUTED });
+      txt(PW - M, y + 4, fonteTxt(k), { tam:7.5, al:'d', cor:MUTED, w:LW * 0.5 }); y += 24; const cw = (LW - gap * (r.length - 1)) / r.length; r.forEach((g, i) => graf(M + i * (cw + gap), y, cw, fim - y, g)); });
     }
   }
   paginas.push(ops);
