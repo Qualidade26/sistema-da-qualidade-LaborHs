@@ -2646,14 +2646,14 @@ const ORIGENS = { avaria:['Inspeção de importação','Recebimento','Armazenage
 const CLASSIF = { avaria:['Leve','Moderada','Grave'], rnc:['Menor','Maior','Crítica'], ocorrencia:['Baixa','Média','Alta'] };
 // Quem causou (3.4): decide quem é avaliado. Fornecedor → avaliação de fornecedores; Transportadora → avaliação de transportadoras.
 // Sem escolha gravada, vale a sugestão pela origem (e, sem origem conhecida, o fabricante do produto).
-const CAUSADORES = ['Fornecedor', 'Transportadora', 'Cliente', 'CD (interno)'];
+const CAUSADORES = ['Fornecedor', 'Transportadora', 'Cliente', 'CD (interno)', 'Interno (processo)'];   // 3.42: erro interno de processo (ex.: arte aprovada com registro errado) não conta contra o fornecedor
 const ORIGEM_CAUSA = { 'INSPECAO DE IMPORTACAO':'Fornecedor', 'FORNECEDOR / FABRICANTE':'Fornecedor', 'RECEBIMENTO':'Fornecedor', 'TRANSPORTE':'Transportadora', 'DEVOLUCAO DE CLIENTE':'Transportadora',
   'ARMAZENAGEM':'CD (interno)', 'MOVIMENTACAO INTERNA':'CD (interno)', 'PROCESSO INTERNO':'CD (interno)', 'EXPEDICAO':'CD (interno)', 'INVENTARIO':'CD (interno)' };
 const causadorSugerido = r => !r ? null : ORIGEM_CAUSA[norm(r.origem)] || (r.fabricante ? 'Fornecedor' : null);
 const causadorDe = r => r?.causador || causadorSugerido(r);
 const causadorRet = t => { const r = regPorId(t.registro_id); return r ? causadorDe(r) : ORIGEM_CAUSA[norm(t.origem)] || null; };   // retrabalho: vem da avaria/RNC de origem
 const rotCausaSug = c => c ? `Pela origem: ${c}` : 'Não definido';
-const COR_CAUSA = { 'Fornecedor':'t-tr', 'Transportadora':'t-rec', 'Cliente':'t-pos', 'CD (interno)':'t-pend' };
+const COR_CAUSA = { 'Fornecedor':'t-tr', 'Transportadora':'t-rec', 'Cliente':'t-pos', 'CD (interno)':'t-pend', 'Interno (processo)':'t-pend' };
 const MOTIVOS_DEV = ['Avaria no transporte', 'Produto com defeito', 'Erro de expedição', 'Pedido errado do cliente', 'Desistência / arrependimento', 'Produto vencido ou próximo do vencimento', 'Outro'];
 const RESOLUCOES_DEV = ['Crédito ao cliente', 'Troca', 'Reposição', 'Sem crédito', 'Outro'];
 const METODOS = ['Incineração', 'Coprocessamento', 'Aterro', 'Reciclagem', 'Outro'];
@@ -3194,7 +3194,7 @@ function editarRegistro(tipo, id) {
     <div class="campo"><label>Validade</label><input type="date" id="rgV" value="${esc(r.validade || '')}"></div>
     <div class="campo"><label>Quantidade</label><input type="number" min="0" step="any" id="rgQ" value="${esc(r.quantidade ?? '')}"></div>
     <div class="campo"><label>Local / endereço</label><input id="rgLoc" value="${esc(r.local || '')}"></div>
-    ${S.sql34 ? `<div class="campo"><label>Quem causou</label><select id="rgCa"><option value="">${esc(rotCausaSug(causadorSugerido(r)))}</option>${CAUSADORES.map(c => `<option ${r.causador === c ? 'selected' : ''}>${c}</option>`).join('')}</select><span class="dica">Decide quem é avaliado: fornecedor ou transportadora.</span></div>
+    ${S.sql34 ? `<div class="campo"><label>Quem causou</label><select id="rgCa"><option value="">${esc(rotCausaSug(causadorSugerido(r)))}</option>${CAUSADORES.map(c => `<option ${r.causador === c ? 'selected' : ''}>${c}</option>`).join('')}</select><span class="dica">Só <b>Fornecedor</b> conta na avaliação do fornecedor (e Transportadora, na da transportadora). Erro interno, do CD ou do cliente: o registro fica com o fabricante, mas não conta contra ele.</span></div>
     ${cxTransp(tipo).some(c => c.ativo !== false) ? '' : `<div class="campo"><label>Transportadora</label><input id="rgTr" list="dlTransp" value="${esc(r.transportadora || '')}" placeholder="quando foi no transporte"></div>`}` : ''}
     <div class="campo largo"><label>${tipo === 'rnc' ? 'Descrição da não conformidade' : tipo === 'avaria' ? 'Descrição da avaria' : 'Descrição da ocorrência'} *</label><textarea id="rgP">${esc(r.problema || '')}</textarea></div>
     ${!id ? `<div class="campo largo"><label>Evidências (fotos, documentos)</label><input type="file" id="rgEv" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.msg,.eml"></div>` : ''}</div>
@@ -5703,7 +5703,7 @@ function pFornRegistros() {
     <h4 style="margin:6px 0">Por fornecedor</h4>
     ${!q.length ? '<div class="vazio" style="padding:14px">Nenhum problema de fornecedor no período.</div>' : `<div style="overflow:auto"><table class="hist-tab" id="fnQ"><thead><tr><th>Fornecedor</th><th class="n">RNC</th><th class="n">Avarias</th><th class="n">Ocorrências</th><th class="n">Retrabalhos</th><th class="n">Horas</th><th class="n">Reclamações</th><th class="n">Total</th><th>Índice do fornecedor</th></tr></thead><tbody>
       ${q.map(g => `<tr class="clic" data-n="${esc(g.nome)}"><td><b>${esc(g.nome)}</b></td><td class="n">${g.rnc || ''}</td><td class="n">${g.avaria || ''}</td><td class="n">${g.ocor || ''}</td><td class="n">${g.ret || ''}</td><td class="n">${g.h ? fmt1(g.h) : ''}</td><td class="n">${g.rec || ''}</td><td class="n"><b>${g.tot}</b></td><td title="${esc(g.fonteIx || '')}">${tagClasse(g.indice)}</td></tr>`).join('')}</tbody></table></div>`}
-    <p class="peq">Contam só os registros em que <b>quem causou foi o fornecedor</b>.${fora ? ` ${fora} registro(s) do período com outro causador (transportadora, cliente, CD) aparecem na lista abaixo como “não conta”.` : ''} O <b>índice</b> é o da avaliação registrada mais recente ou, sem ela, o cálculo automático do ano. Clique no fornecedor para ver só os registros dele.</p>
+    <p class="peq">Contam só os registros em que <b>quem causou foi o fornecedor</b>.${fora ? ` ${fora} registro(s) do período com outro causador (transportadora, cliente, CD ou erro interno) aparecem na lista abaixo como “não conta”.` : ''} O <b>índice</b> é o da avaliação registrada mais recente ou, sem ela, o cálculo automático do ano. Clique no fornecedor para ver só os registros dele.</p>
     <div class="chips" id="fnT" style="margin-top:10px">${T.map(([x, n]) => `<button class="chip ${tipo === x ? 'ativo' : ''}" data-t="${x}">${n}</button>`).join('')}</div>
     ${!ev.length ? '<div class="vazio">Nada encontrado no período.</div>' : `<div style="overflow:auto"><table class="hist-tab"><thead><tr><th>Data</th><th>Tipo</th><th>Fornecedor</th><th>Descrição</th><th>Situação</th></tr></thead><tbody>
       ${ev.map(e => `<tr class="${e.on ? 'clic' : ''}" ${e.on ? `onclick="${e.on}"` : ''}><td style="white-space:nowrap">${fmtData(e.d)}</td><td><b>${esc(e.tipo)}</b></td><td>${esc(e.forn || '')}</td><td>${esc(e.txt)}</td><td>${e.st}</td></tr>`).join('')}</tbody></table></div>`}</div></div>`;
@@ -6863,7 +6863,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.41';
+const SGQ_VERSAO = '3.42';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -7290,7 +7290,7 @@ for (const [k, E] of Object.entries(IO_ABAS).filter(([, e]) => e.tipoReg)) {
       C('status', 'SITUAÇÃO', { lista:['Aberto', 'Em tratativa', 'Encerrado', 'Liberado'], ex:'Aberto', alias:['STATUS'] }),
       C('destinacao', 'DESTINAÇÃO', { lista:DESTINACOES, vazios:['SEM DESTINAÇÃO', '-'], aj:'Só para registro já finalizado (Encerrado ou Liberado). Os abertos recebem a destinação na tela' }), C('destinacao_obs', 'OBSERVAÇÃO DA DESTINAÇÃO'),
       C('resultado', 'RESULTADO'), C('qtd_recuperada', 'QTD RECUPERADA', { tipo:'num' }), C('qtd_perda', 'QTD PERDA', { tipo:'num' }), C('data_encerramento', 'ENCERRAMENTO', { tipo:'data' }),
-      C('causador', 'QUEM CAUSOU', { lista:CAUSADORES, exp:r => causadorDe(r) || '', aj:'Fornecedor, Transportadora, Cliente ou CD (interno). Em branco = pela origem. Decide quem é avaliado (precisa do banco da versão 3.4)' }),
+      C('causador', 'QUEM CAUSOU', { lista:CAUSADORES, exp:r => causadorDe(r) || '', aj:'Fornecedor, Transportadora, Cliente, CD (interno) ou Interno (processo). Em branco = pela origem. Decide quem é avaliado (precisa do banco da versão 3.4)' }),
       C('transportadora', 'TRANSPORTADORA', { exp:r => transpDe(r) || '', aj:'Quando a avaria foi no transporte (precisa do banco da versão 3.4)' })],
     antes:d => { d.status ||= 'Aberto';
       if (FINAIS.includes(d.status)) {
@@ -11375,7 +11375,7 @@ function sistemaRA(ano) {
     return { data:t.data_inicio || String(t.criado_em || '').slice(0, 10), codigo:t.sku || '', lote:t.lote || '', fabricante:r.fabricante || p?.fabricante || 'Sem fabricante', pais:p?.pais_origem || 'Sem país',
       causa:r.causa || r.classificacao || r.problema || t.origem || 'Sem causa', quantidade:Number(t.quantidade || 0), custo_insumo:Number(t.custo_insumo || 0), custo_terceirizado:Number(t.custo_terceirizado || 0),
       h_qualidade:ds.length ? hq('Qualidade') : Number(t.horas || 0), h_logistica:hq('Logística'), h_terceirizado:hq('Terceirizado'), processos:1, tipo:r.causador === 'Transportadora' ? 'Transporte' : 'Importação', status:t.status || '' }; });
-  const CAUS = { Fornecedor:'Possível falha de fabricação', 'CD (interno)':'Possível falha de armazenagem', Transportadora:'Falha no transporte', Cliente:'Cliente' };
+  const CAUS = { Fornecedor:'Possível falha de fabricação', 'CD (interno)':'Possível falha de armazenagem', 'Interno (processo)':'Falha interna de processo', Transportadora:'Falha no transporte', Cliente:'Cliente' };
   D.nc = (S.regs || []).filter(r => no(r.data)).map(r => ({ data:r.data, tipo:r.tipo === 'rnc' ? 'RNC' : r.tipo === 'ocorrencia' ? 'Ocorrência' : 'Avaria', origem:r.origem || 'Sem origem',
     causa:CAUS[r.causador] || r.classificacao || r.causa || 'Sem causa', status:regFinal(r) ? 'Fechada' : 'Aberta', codigo:r.sku || '', fabricante:r.fabricante || '' }));
   D.amostras = amostrasRA(no);   // os pedidos registrados em Amostra › Pedidos (a planilha só para casos especiais)
