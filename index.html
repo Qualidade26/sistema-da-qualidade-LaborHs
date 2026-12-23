@@ -6863,7 +6863,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.40';
+const SGQ_VERSAO = '3.41';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11966,6 +11966,9 @@ const ETQ_CSS = `
 .etq-vol{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; white-space:nowrap;}
 .etq-vn{font-weight:900; font-size:1.9em; margin-top:.8mm; white-space:nowrap;}
 `;
+// prévia da etiqueta na tela (Pedidos): o mesmo CSS da impressão, só dentro da prévia (no sistema de amostras ele ficava na própria página)
+(() => { if (document.getElementById('amEtqCss')) return; const st = document.createElement('style'); st.id = 'amEtqCss';
+  st.textContent = ETQ_CSS.replace(/([^{}]+)\{/g, (m, sel) => sel.split(',').map(x => '#etPrev ' + x.trim()).join(', ') + '{'); document.head.appendChild(st); })();
 /* =====================================================================
    BASE
    ===================================================================== */
