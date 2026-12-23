@@ -6663,7 +6663,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.29';
+const SGQ_VERSAO = '3.31';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -11059,7 +11059,7 @@ const SEC_RA = [
 // colunas de cada parte na planilha (o cabeçalho é achado sozinho; vale qualquer um dos nomes)
 const COLS_RA = {
   chegadas:[['data', 'DATA DE CHEGADA', /^DATA|CHEGADA|^MES$|^MÊS$/, 'd'], ['processo', 'PROCESSO / PO', /PROCESSO|^PO\b|^P\.?O\.?$|PEDIDO/], ['fornecedor', 'FORNECEDOR', /FORNEC|FABRICANTE/], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/],
-    ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'], ['horas_insp', 'HORAS DE INSPEÇÃO', /HORA/, 'h']],
+    ['lote', 'LOTE', /^LOTE/], ['unidades', 'QUANTIDADE (UN.)', /QUANT|^QTD|^QTE|UNIDADES/, 'n'], ['horas_insp', 'HORAS DE INSPEÇÃO', /HORA/, 'h'], ['laudo', 'LAUDO (1 POR LOTE, OU SÓ NA 1ª LINHA DO PROCESSO)', /LAUDO/]],
   horas:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['atividade', 'ATIVIDADE', /ATIVIDADE|PROCESSO|TAREFA/], ['horas', 'HORAS', /HORA|TEMPO/, 'h'], ['pessoa', 'PESSOA', /PESSOA|RESPONS|COLABOR|NOME/]],
   afericao:[['data', 'DATA', /^DATA|^MES$|^MÊS$/, 'd'], ['codigo', 'CÓDIGO', /^COD|^SKU|^ITEM$/], ['descricao', 'DESCRIÇÃO', /DESCRI|PRODUTO/], ['quantidade', 'QUANTIDADE AFERIDA (ESTOQUE)', /QUANT|^QTD|AFERID|ESTOQUE/, 'n'],
     ['aprovados', 'APROVADOS / CERTIFICADOS', /APROVAD|CERTIFICAD/, 'n'], ['reprovados', 'REPROVADOS', /REPROVAD/, 'n'], ['gru', 'GRU / NOTA FISCAL', /^GRU|^N.*GRU|NOTA FISCAL|^NF\b/], ['custo_gru', 'CUSTO DA GRU (R$)', /CUSTO|VALOR/, 'n'], ['horas', 'HORAS-HOMEM', /HORA/, 'h']],
@@ -11091,7 +11091,7 @@ const COLS_RA = {
     ['transportadora', 'TRANSPORTADORA', /TRANSPORT/], ['volumes', 'VOLUMES', /^VOLUMES$|QTD.*VOLUMES|VOLUMES RECEBIDOS/, 'n'], ['volumes_avariados', 'VOLUMES AVARIADOS', /AVARIAD/, 'n'],
     ['avaria', 'AVARIA (SIM / NÃO)', /^AVARIA$|TEVE AVARIA|COM AVARIA/], ['unidades', 'QUANTIDADE (UN.)', /^QUANT|^QTD$|^QTDE|UNIDADES/, 'n'], ['valor', 'VALOR (R$)', /^VALOR/, 'n']] };
 const MIN_RA = { chegadas:['unidades'], horas:['horas'], afericao:['quantidade'], descarte:['quantidade'], retrabalho:['fabricante'], nc:['tipo'], amostras:['unidades'], reclamacoes:['data', 'produto'], tecnovigilancia:['classificacao'], devolucoes:['cliente'] };
-const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '10234', 'LV2603', 12000, '3:30:00']], horas:[['10/03/2026', 'Treinamento da equipe', '2:00:00', 'Nataly']],
+const EX_RA = { chegadas:[['15/03/2026', '4500123456', 'Shanghai SA Medical', '10234', 'LV2603', 12000, '3:30:00', 1]], horas:[['10/03/2026', 'Treinamento da equipe', '2:00:00', 'Nataly']],
   afericao:[['20/05/2026', '267', 'UN-ESFIGM. VELCRO (AZUL)', 15000, 14920, 80, 'GRU-2026-05', 63410.5, 300]], descarte:[['12/04/2026', '20511', 'AG2401', 40, 'Vencimento', 21000, 1200, 0, 'MTR 12345', 'Ayset Plastik', 16, 12, 'Descarte', 'Sim']],
   retrabalho:[['08/06/2026', '10234', 'LV2603', 'Pharmaplast', 'Egito', 'Nome da RT errado', 5000, 350, 0, 12, 24, 0]], nc:[['02/07/2026', 'RNC', 'Inspeção de importação', 'Possível falha de fabricação', 'Fechada', '10234', 'Pharmaplast']],
   amostras:[['Março', '674261', 'Hospital São Lucas', 'AM5468', 'LUVA NITRÍLICA M', 'L2402', 200, '0:21:00', 'Finalizado']],
@@ -11107,7 +11107,8 @@ function sistemaRA(ano) {
   const no = v => anoRA(v) === ano, D = {};
   D.chegadas = (S.pos || []).filter(p => no(chegadaPO(p))).flatMap(p => { const its = (S.itens || []).filter(i => i.po_id === p.id && !i.item_pai), h = Number(p.horas ?? p.inspecao?.horas ?? 0);
     const base = { data:chegadaPO(p), processo:p.po || p.processo || '#' + p.id, fornecedor:p.fornecedor || '' };
-    return its.length ? its.map((i, k) => ({ ...base, codigo:i.sku || '', lote:i.lote || '', unidades:Number(i.quantidade || 0), horas_insp:k ? 0 : h })) : [{ ...base, codigo:'', lote:'', unidades:0, horas_insp:h }]; });
+    const nl = p.etapa !== 'liberado' ? '' : String(p.laudo || '').split(/[,;\n]/).filter(x => x.trim()).length || 1;   // laudos do processo: os números informados na liberação (sem número, 1)
+    return its.length ? its.map((i, k) => ({ ...base, codigo:i.sku || '', lote:i.lote || '', unidades:Number(i.quantidade || 0), horas_insp:k ? 0 : h, laudo:k ? '' : nl })) : [{ ...base, codigo:'', lote:'', unidades:0, horas_insp:h, laudo:nl }]; });
   const H = [];
   (S.pos || []).forEach(p => { const d = p.data_liberacao || chegadaPO(p), h = Number(p.horas ?? p.inspecao?.horas ?? 0); if (no(d) && h) H.push({ data:d, atividade:'Inspeção de importação', horas:h, pessoa:p.inspetor || p.assinado_por || '' }); });
   (S.esfHoras || []).forEach(h => { if (no(h.data)) H.push({ data:h.data, atividade:`Esfigmos · ${h.atividade || 'outras'}`, horas:Number(h.horas || 0), pessoa:h.pessoa || '' }); });
@@ -11285,7 +11286,8 @@ const fmtBrl0 = v => brl(v).replace(/,\d\d$/, '');
 function blocosRA(sec, l, ano) {
   const G = (t, tit, o) => ({ t, tit, ...o });
   if (sec === 'chegadas') { const proc = distRA(l, 'processo'), lotes = l.filter(x => x.lote || x.codigo).length;
-    return { kpis:[['Unidades que chegaram', fmtN(somaRA(l, 'unidades')), `em ${ano}`, 'pos'], ['Processos / POs', fmtN(proc), 'distintos'], ['Lotes', fmtN(lotes), `${fmtN(distRA(l, 'codigo'))} SKU(s)`], ['Horas de inspeção', hRA(somaRA(l, 'horas_insp')), '']],
+    const ld = laudosRA(l);
+    return { kpis:[['Unidades que chegaram', fmtN(somaRA(l, 'unidades')), `em ${ano}`, 'pos'], ['Processos / POs', fmtN(proc), 'distintos'], ['Lotes', fmtN(lotes), `${fmtN(distRA(l, 'codigo'))} SKU(s)`], ['Laudos emitidos', ld.n == null ? '—' : fmtN(ld.n), ld.det], ['Horas de inspeção', hRA(somaRA(l, 'horas_insp')), '']],
       linhas:[[G('col', 'Unidades por mês', { vals:mesesRA(l, 'unidades') }), G('col', 'Processos por mês', { vals:mesesRA([...new Map(l.map((x, i) => [norm(x.processo) || 'linha' + i, x])).values()]) })],
         [G('hbar', 'Fornecedores (unidades)', { pares:porRA(l, x => x.fornecedor || 'Sem fornecedor', 'unidades'), lim:10 })]] }; }
   if (sec === 'horas') { const tot = somaRA(l, 'horas');
@@ -11360,6 +11362,21 @@ function blocosRA(sec, l, ano) {
   return { kpis:[], linhas:[] };
 }
 const resolvRA = x => /RESOLV|ENCERR|FINALIZ|CONCLU|FECHAD/.test(norm(x.status)) || (!x.status && !!x.encerramento);   // reclamação resolvida
+function laudosRA(l) {   // laudos emitidos pela coluna LAUDO: 1 em cada lote (1 por lote), só na 1ª linha do processo (1 para o processo) ou o nº do laudo (cada nº conta uma vez)
+  if (!l.length) return { n:0, det:'' };
+  if (!l.some(x => 'laudo' in x)) return { n:null, det:'suba a planilha de novo para contar os laudos' };   // planilha gravada antes da versão 3.31
+  const num = v => typeof v === 'number' ? v : /^\d+$/.test(String(v).trim()) ? Number(String(v).trim()) : null, cheio = v => !vazio(v) && !/^(0|N|NAO|NÃO|-)$/i.test(String(v).trim());
+  const vals = l.map(x => x.laudo).filter(cheio), maxN = Math.max(0, ...vals.map(num).filter(v => v != null)), conta = maxN > 0 && maxN <= 10;   // números pequenos = quantidade; números grandes = nº do laudo
+  const ids = new Set(), proc = new Map(); let tot = 0;
+  l.forEach((x, i) => { const k = norm(x.processo) || 'linha' + i, g = proc.get(k) || { lotes:0, n:0, ids:new Set() }; if (x.lote || x.codigo) g.lotes++;
+    if (cheio(x.laudo)) { const v = num(x.laudo), t = norm(x.laudo);
+      if (v != null && conta) { g.n += v; tot += v; } else if (/^(S|SIM|X|OK)$/.test(t)) { g.n++; tot++; } else { g.ids.add(t); ids.add(t); } }
+    proc.set(k, g); });
+  tot += ids.size;
+  if (!tot) return { n:proc.size, det:'1 por processo (a planilha não tem a coluna Laudo)' };
+  let porLote = 0, umProc = 0; proc.forEach(g => { const n = g.n + g.ids.size; if (g.lotes > 1 && n === g.lotes) porLote++; else if (g.lotes > 1 && n === 1) umProc++; });
+  return { n:tot, det:[porLote && `por lote: ${fmtN(porLote)} proc.`, umProc && `único: ${fmtN(umProc)} proc.`].filter(Boolean).join(' · ') || 'emitidos no ano' };   // processos com 1 laudo por lote · com 1 laudo único para todos os lotes
+}
 function grafHTML(g) {
   if (g.t === 'sku') return caixaRA(g.tit, colunasSkuSVG(g.lista, { unidade:' un.', vazio:'Sem aferições no ano.', titulo:g.tit }));
   if (g.t === 'col') return colRA(g.tit, g.vals, g.fmt || fmtN, g.suf || '');
@@ -11526,7 +11543,8 @@ function imprimirRA() {   // a impressão do sistema mostra só a área de impre
 const nProcRA = l => l.some(x => x.processos > 0) ? somaRA(l.filter(x => x.processos > 0), 'processos') : l.length;   // processos de retrabalho
 function resumoRA(D, ano) {   // os números do alto (tela e PDF)
   const L = k => D[k].linhas, desc = ['custo_produto', 'custo_ambiental', 'mao_obra'].reduce((s, k) => s + somaRA(L('descarte'), k), 0);
-  return [['Quantidade que chegou', fmtN(somaRA(L('chegadas'), 'unidades')), `unidades · ${fmtN(distRA(L('chegadas'), 'processo'))} processo(s)`, 'pos'], ['Horas da qualidade', hRA(somaRA(L('horas'), 'horas')), 'atividades no ano', 'warn'],
+  const ld = laudosRA(L('chegadas'));
+  return [['Quantidade que chegou', fmtN(somaRA(L('chegadas'), 'unidades')), `unidades · ${fmtN(distRA(L('chegadas'), 'processo'))} processo(s)${ld.n ? ` · ${fmtN(ld.n)} laudo(s)` : ''}`, 'pos'], ['Horas da qualidade', hRA(somaRA(L('horas'), 'horas')), 'atividades no ano', 'warn'],
     ['Aferidos', fmtN(somaRA(L('afericao'), 'quantidade')), brl(somaRA(L('afericao'), 'custo_gru')) + ' em GRU', ''], ['Custo de descarte', brl(desc), `${fmtN(L('descarte').filter(x => !x.soLeva).length)} item(ns)`, 'err'],
     ['Retrabalhos', fmtN(nProcRA(L('retrabalho'))), `${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo !== 'Transporte')))} importação · ${fmtN(nProcRA(L('retrabalho').filter(x => x.tipo === 'Transporte')))} transporte`, ''], ['RNCs', fmtN(L('nc').filter(x => x.tipo === 'RNC').length), `${fmtN(L('nc').filter(x => x.tipo === 'Ocorrência').length)} ocorrência(s)`, ''], ['Pedidos de amostra', fmtN(pedidosRA(L('amostras')).length), `${fmtN(somaRA(L('amostras').filter(x => !cancRA(x)), 'unidades'))} un. · ${hRA(somaRA(pedidosRA(L('amostras')), 'horas'))}`, ''], ['Reclamações', fmtN(L('reclamacoes').length), [`${fmtN(L('reclamacoes').filter(x => x.resultado === 'Procedente').length)} procedente(s)`, `${fmtN(L('tecnovigilancia').length)} tecnovigilância`].concat(L('devolucoes').length ? [`${fmtN(L('devolucoes').length)} devolução(ões)`] : []).join(' · '), '']];
 }
