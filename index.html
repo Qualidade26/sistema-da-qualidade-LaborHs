@@ -6863,7 +6863,7 @@ function editarCampo(alvo, id) {
    A seção da tela aberta fica destacada. As preferências de cada usuário (seção aberta, pastas
    abertas, favoritos, organização e tela inicial) ficam neste navegador.
    ===================================================================== */
-const SGQ_VERSAO = '3.39';
+const SGQ_VERSAO = '3.40';
 // nó = 'pagina' ou ['Pasta', [nós]]
 const MENU_TIPO = [
   ['paineis', '📊', 'Painéis', ['home', 'executivo', 'diagnostico', 'relanual', ['Dashboards', ['impdash', 'esfpainel', 'ncdash', 'destdash', 'fornpainel', 'pvpainel', 'regpainel', 'cadpainel']]]],
@@ -15455,6 +15455,15 @@ const NOME_MIG = { inv_produtos:'Cadastro de descrições', inv_base:'Base de da
   inv_resumo_manual:'Resumo por mês', inv_inventarios:'Inventários', inv_itens:'Itens dos inventários', inv_lancamentos:'Lançamentos da contagem', inv_movimentos:'Histórico de movimentações',
   inv_pedidos:'Pedidos (linhas)', inv_segregados:'Produto segregado', inv_segregados_hist:'Histórico da segregação', inv_descartes:'Descartes', inv_formularios:'Formulários FO.LG.007' };
 const ORDEM_MIG = Object.keys(COLS_MIG);
+const semObrig = t => MIG.dados[t].filter(o => (OBRIG_MIG[t] || '').split(' ').filter(c => c && !c.endsWith('_id')).some(c => o[c] == null || o[c] === '')).length;   // prévia: linhas que não vão entrar
+// colunas com valor padrão no SGQ: vazio no sistema antigo → entra o padrão (ex.: o histórico da segregação sem "alterações")
+const PADRAO_MIG = { inv_base:'saldo empenho carregado_em', inv_produtos:'atualizado_em', inv_inventarios:'data_contagem local armazem rua rodada tipo status criado_em',
+  inv_itens:'sistema extra atualizado_em', inv_lancamentos:'em cancelado', inv_movimentos:'em', inv_estoque_extra:'criado_em', inv_pedidos:'data status criado_em',
+  inv_resumo_manual:'atualizado_em', inv_segregados:'origem status criado_em', inv_segregados_hist:'alteracoes em', inv_descartes:'em', inv_formularios:'itens autorizadores status criado_em' };
+// dados obrigatórios: a linha sem eles não entra (fica contada no aviso do fim)
+const OBRIG_MIG = { inv_base:'codigo', inv_produtos:'codigo descricao', inv_inventarios:'nome', inv_itens:'inventario_id codigo', inv_lancamentos:'inventario_id rodada codigo quantidade',
+  inv_movimentos:'tipo codigo movimento', inv_estoque_extra:'codigo', inv_pedidos:'cliente codigo qtd', inv_resumo_manual:'ano mes', inv_segregados:'codigo quantidade motivo',
+  inv_segregados_hist:'segregado_id acao', inv_descartes:'codigo quantidade', inv_formularios:'grupo' };
 let MIG = null;   // { cli, dados:{tabela:[linhas]}, faltam:{tabela:msg}, ignoradas:{tabela:Set} }
 function cardMigracao() {
   if (!isAdmin() || S.migVazia === false) return '';
@@ -15505,7 +15514,7 @@ async function lerAntigo() {
     }
     const tot = ORDEM_MIG.reduce((a, t) => a + MIG.dados[t].length, 0);
     res.innerHTML = `<div class="tabela" style="max-height:44vh"><table><thead><tr><th>O que vem</th><th class="n">Registros</th><th>Obs.</th></tr></thead><tbody>
-      ${ORDEM_MIG.map(t => `<tr><td>${esc(NOME_MIG[t])}</td><td class="n"><b>${fmtN(MIG.dados[t].length)}</b></td><td class="peq">${MIG.faltam[t] ? 'não existe no sistema antigo' : MIG.ignoradas[t] ? 'colunas que não vêm: ' + esc([...MIG.ignoradas[t]].join(', ')) : ''}</td></tr>`).join('')}</tbody></table></div>
+      ${ORDEM_MIG.map(t => `<tr><td>${esc(NOME_MIG[t])}</td><td class="n"><b>${fmtN(MIG.dados[t].length)}</b></td><td class="peq">${MIG.faltam[t] ? 'não existe no sistema antigo' : [MIG.ignoradas[t] ? 'colunas que não vêm: ' + esc([...MIG.ignoradas[t]].join(', ')) : '', semObrig(t) ? `<span style="color:#b54708">${fmtN(semObrig(t))} sem dado obrigatório (não entram)</span>` : ''].filter(Boolean).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
       <div class="peq" style="margin-top:8px">Usuários e o log do sistema antigo não vêm: os usuários são os do SGQ (Administração › Usuários) e o log passa a ser o do SGQ.</div>`;
     $('mgOk').hidden = !tot; $('mgOk').textContent = `Trazer ${fmtN(tot)} registro(s) para o SGQ`;
   } catch (e) { res.innerHTML = `<div class="aviso">Não consegui ler o sistema antigo: ${esc(erroMsg(e))}</div>`; }
@@ -15516,32 +15525,36 @@ async function gravarAntigo() {
   const bt = $('mgOk'), res = $('mgRes'); bt.disabled = true; $('mgLer').disabled = true;
   const ja = await Promise.all(['inv_pedidos', 'inv_movimentos', 'inv_inventarios'].map(t => sb.from(t).select('id').range(0, 0)));
   if (ja.some(r => (r.data || []).length)) { res.innerHTML = '<div class="aviso">A Amostra do SGQ já tem dados: para não duplicar, a importação só roda com ela vazia.</div>'; return; }
-  const mapa = { inv_inventarios:new Map(), inv_itens:new Map(), inv_segregados:new Map() }, feito = {};
+  const mapa = { inv_inventarios:new Map(), inv_itens:new Map(), inv_segregados:new Map() }, feito = {}, pulou = {};
   const liga = (r, c, m) => { if (r[c] != null) r[c] = mapa[m].get(r[c]) ?? null; };
   SGQ_S().travaModal = 'Aguarde: os dados do sistema de amostras estão sendo gravados.';
   try {
     for (const t of ORDEM_MIG) {
-      const cols = COLS_MIG[t].split(' '), linhas = MIG.dados[t]; feito[t] = 0; if (!linhas.length) continue;
+      const cols = COLS_MIG[t].split(' '), linhas = MIG.dados[t], pad = new Set((PADRAO_MIG[t] || '').split(' ')), obr = (OBRIG_MIG[t] || '').split(' ').filter(Boolean);
+      feito[t] = 0; if (!linhas.length) continue;
       for (let i = 0; i < linhas.length; i += 500) {
         res.innerHTML = `<div class="peq">Gravando ${esc(NOME_MIG[t])}: ${fmtN(Math.min(i + 500, linhas.length))} de ${fmtN(linhas.length)}...</div>`;
-        const parte = linhas.slice(i, i + 500), regs = parte.map(o => { const r = {}; cols.forEach(c => { if (c in o) r[c] = o[c]; }); return r; });
+        const parte = linhas.slice(i, i + 500);
+        let regs = parte.map(o => { const r = {}; cols.forEach(c => { if (c in o && !(o[c] == null && pad.has(c))) r[c] = o[c]; }); return r; });
         if (t === 'inv_itens' || t === 'inv_lancamentos' || t === 'inv_movimentos') regs.forEach(r => liga(r, 'inventario_id', 'inv_inventarios'));
         if (t === 'inv_lancamentos') regs.forEach(r => liga(r, 'item_id', 'inv_itens'));
         if (t === 'inv_segregados_hist' || t === 'inv_descartes') regs.forEach(r => liga(r, 'segregado_id', 'inv_segregados'));
-        if (t === 'inv_segregados_hist') { const ok = regs.filter(r => r.segregado_id != null); regs.length = 0; regs.push(...ok); }
+        const ok = regs.map((r, k) => obr.every(c => r[c] != null && r[c] !== '') ? k : -1).filter(k => k >= 0);   // sem um dado obrigatório (ou sem o inventário/lote de origem): fica de fora
+        pulou[t] = (pulou[t] || 0) + regs.length - ok.length; const orig = ok.map(k => parte[k]); regs = ok.map(k => regs[k]);
         if (t === 'inv_formularios') regs.forEach(r => { if (Array.isArray(r.itens)) r.itens = r.itens.map(x => x && x.segregado_id != null ? { ...x, segregado_id:mapa.inv_segregados.get(x.segregado_id) ?? null } : x); });
         if (!regs.length) continue;
         if (t === 'inv_produtos') { const { error } = await sb.from(t).upsert(regs, { onConflict:'codigo' }); if (error) throw new Error(`${NOME_MIG[t]}: ${erroMsg(error)}`); }
-        else if (mapa[t]) { const { data, error } = await sb.from(t).insert(regs).select('id'); if (error) throw new Error(`${NOME_MIG[t]}: ${erroMsg(error)}`); parte.forEach((o, k) => mapa[t].set(o.id, data[k]?.id)); }
+        else if (mapa[t]) { const { data, error } = await sb.from(t).insert(regs).select('id'); if (error) throw new Error(`${NOME_MIG[t]}: ${erroMsg(error)}`); orig.forEach((o, k) => mapa[t].set(o.id, data[k]?.id)); }
         else { const { error } = await sb.from(t).insert(regs); if (error) throw new Error(`${NOME_MIG[t]}: ${erroMsg(error)}`); }
         feito[t] += regs.length;
       }
     }
     SGQ_S().travaModal = null;
     const tot = Object.values(feito).reduce((a, n) => a + n, 0);
-    logar('Dashboard', `Dados do sistema de amostras trazidos para o SGQ: ${ORDEM_MIG.filter(t => feito[t]).map(t => `${NOME_MIG[t]} ${feito[t]}`).join(' · ')}`);
+    const fora = ORDEM_MIG.filter(t => pulou[t]).map(t => `${NOME_MIG[t]} ${pulou[t]}`).join(' · ');
+    logar('Dashboard', `Dados do sistema de amostras trazidos para o SGQ: ${ORDEM_MIG.filter(t => feito[t]).map(t => `${NOME_MIG[t]} ${feito[t]}`).join(' · ')}${fora ? ` · ficaram de fora (sem dado obrigatório): ${fora}` : ''}`);
     fecharModal(); S.migVazia = false; S.baseOk = false; MIG = null;
-    toast(`${fmtN(tot)} registro(s) do sistema de amostras trazidos para o SGQ.`, 'ok');
+    toast(`${fmtN(tot)} registro(s) do sistema de amostras trazidos para o SGQ.${fora ? ` Ficaram de fora, sem dado obrigatório: ${fora}.` : ''}`, 'ok');
     await carregarInventarios(); if (S.pagina === 'home') pHome();
   } catch (e) {
     SGQ_S().travaModal = null; bt.disabled = false; $('mgLer').disabled = false;
